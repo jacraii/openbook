@@ -10,6 +10,6 @@ desktop.ini
 *.pem
 *.key
 # local tooling
-.claude/settings.local.json
+.claude/
 node_modules/
 notes/

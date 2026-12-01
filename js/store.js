@@ -1,0 +1,119 @@
+// OpenBook storage: everything lives in this browser's localStorage. No account, no server.
+// Export/import a backup file to move your progress to another device.
+(function (OB) {
+  'use strict';
+  const KEY = 'openbook.v1';
+
+  const fresh = () => ({
+    v: 1,
+    courses: {}, // your own courses: id -> { id, name, color, blurb, pgn, custom: true, created }
+    cards: {}, // courseId -> lineKey -> FSRS card
+    settings: { sound: true },
+    days: {}, // 'YYYY-MM-DD' -> moves played that day (for the streak)
+  });
+
+  let data;
+  try {
+    data = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+  } catch (e) {
+    data = fresh();
+  }
+
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { console.warn('OpenBook: could not save', e); }
+  };
+
+  const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  // Parsed courses are cached so the PGN is only read once per page load.
+  const parsed = {};
+  function course(id) {
+    const raw = data.courses[id] || OB.starterCourses.find(c => c.id === id);
+    if (!raw) return null;
+    if (!parsed[id] || parsed[id].pgn !== raw.pgn) {
+      const { root, errors } = OB.pgn.parse(raw.pgn);
+      const lines = OB.pgn.lines(root);
+      parsed[id] = { ...raw, pgn: raw.pgn, root, errors, lines };
+    }
+    return parsed[id];
+  }
+
+  const allCourses = () => [...OB.starterCourses.map(c => c.id), ...Object.keys(data.courses)].map(course).filter(Boolean);
+
+  function cardsOf(id) { return data.cards[id] || (data.cards[id] = {}); }
+
+  function courseStats(c, now = Date.now()) {
+    const cards = data.cards[c.id] || {};
+    let learned = 0, due = 0, nextDue = Infinity;
+    for (const l of c.lines) {
+      const card = cards[OB.pgn.lineKey(l)];
+      if (!card) continue;
+      learned++;
+      if (card.due <= now) due++;
+      else nextDue = Math.min(nextDue, card.due);
+    }
+    return { total: c.lines.length, learned, due, nextDue };
+  }
+
+  function streak() {
+    let n = 0;
+    const d = new Date();
+    if (!data.days[today(d)]) d.setDate(d.getDate() - 1); // today not played yet: count up to yesterday
+    while (data.days[today(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  OB.store = {
+    get data() { return data; },
+    save,
+    course,
+    allCourses,
+    courseStats,
+    streak,
+    card(courseId, key) { return cardsOf(courseId)[key]; },
+    setCard(courseId, key, card) { cardsOf(courseId)[key] = card; save(); },
+    logMove() { const t = today(); data.days[t] = (data.days[t] || 0) + 1; save(); },
+    saveCourse(c) {
+      data.courses[c.id] = { ...c, custom: true };
+      delete parsed[c.id];
+      save();
+    },
+    deleteCourse(id) { delete data.courses[id]; delete data.cards[id]; delete parsed[id]; save(); },
+    resetProgress(id) { if (id) delete data.cards[id]; else data.cards = {}; save(); },
+    exportJson() { return JSON.stringify({ app: 'openbook', exported: new Date().toISOString(), ...data }, null, 2); },
+    importJson(text) {
+      const incoming = JSON.parse(text);
+      if (incoming.app !== 'openbook' || !incoming.cards) throw new Error("That file isn't an OpenBook backup.");
+      delete incoming.app; delete incoming.exported;
+      data = Object.assign(fresh(), incoming);
+      for (const k of Object.keys(parsed)) delete parsed[k];
+      save();
+    },
+  };
+
+  // ---------- sound: tiny synth blips made in the browser (no audio files) ----------
+  let ctx = null;
+  function tone(freqs, { type = 'triangle', dur = 0.09, gain = 0.06, step = 0.06 } = {}) {
+    if (!data.settings.sound) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const t = ctx.currentTime + i * step;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(gain, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(ctx.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      });
+    } catch (e) { /* sound is optional */ }
+  }
+  OB.sfx = {
+    move: () => tone([520], { dur: 0.06, gain: 0.05 }),
+    capture: () => tone([330, 260], { type: 'square', dur: 0.07, gain: 0.03, step: 0.03 }),
+    wrong: () => tone([220, 165], { type: 'sawtooth', dur: 0.12, gain: 0.04, step: 0.08 }),
+    right: () => tone([880, 1320], { dur: 0.08, gain: 0.04, step: 0.05 }),
+    done: () => tone([660, 880, 1320, 1760], { type: 'sine', dur: 0.18, gain: 0.06, step: 0.07 }),
+  };
+})(window.OB = window.OB || {});
