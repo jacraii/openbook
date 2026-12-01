@@ -1,0 +1,15 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+# secrets (never commit these)
+.env
+.env.*
+*.pem
+*.key
+# local tooling
+.claude/settings.local.json
+node_modules/
+notes/
