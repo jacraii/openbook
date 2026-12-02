@@ -61,7 +61,7 @@
     return `
       <article class="course ${c.kind === 'trap' ? 'is-trap' : ''} ${big ? 'pick' : ''}">
         <a class="course-link" href="#/course/${c.id}" aria-label="${esc(c.name)}"></a>
-        <div class="thumb">${OB.miniBoard(sc.fen, c.color, sc.last)}${c.kind === 'trap' ? '<span class="trap-badge">??</span>' : ''}</div>
+        <div class="thumb">${OB.miniBoard(sc.fen, c.color, sc.last)}${c.kind === 'trap' ? '<span class="trap-badge">??</span>' : ''}<span class="card-face">${OB.face(OB.courseFace(c))}</span></div>
         <div class="course-body">
           <h3>${esc(c.name)}${lvlPill(c)}</h3>
           <div class="side-word">${c.color === 'w' ? 'White' : 'Black'}${c.kind === 'trap' ? ' · trap' : ` · ${s.total} lines`}</div>
@@ -71,6 +71,18 @@
         </div>
       </article>`;
   }
+
+  // the home page meme row: a Wojak per player type, each linking to the opening that fits
+  const CAST = [
+    ['npc', 'Plays the <em>London</em> every single game', 'london'],
+    ['chad', "Opens with the <em>King's Gambit</em>", 'kings-gambit'],
+    ['rage', 'Sacs a knight on <em>move 4</em>', 'halloween'],
+    ['bigbrain', 'Knows 30 moves of <em>Najdorf</em>', 'najdorf'],
+    ['shades', 'Sets <em>traps</em> on purpose', 'trap-fishing-pole'],
+    ['tired', 'Lost to the <em>Caro-Kann</em> again', 'counter-caro'],
+    ['cry', 'Hung the queen on <em>move 6</em>', 'trap-legal'],
+    ['fire', 'Plays the <em>Dragon</em> for fun', 'sicilian'],
+  ];
 
   // Today's opening: one opening per day, the whole catalog in turn.
   const SERIES_START = new Date(2026, 11, 1);
@@ -134,6 +146,10 @@
         </a>
         <div class="hero-chad">${OB.face('chad')}</div>` : ''}
       </section>
+      <section class="cast">
+        <h2 class="row-title">Which one are you?</h2>
+        <div class="cast-row">${CAST.map(([face, cap, id]) => `<a class="cast-card" href="#/course/${id}"><span class="cast-face">${OB.face(face)}</span><span class="cast-cap">${cap}</span></a>`).join('')}</div>
+      </section>
       ${started.length ? `
       <section class="pickup">
         <h2 class="row-title">Pick up where you left off</h2>
@@ -173,7 +189,7 @@
       <div class="page wide">
         <a class="back" href="#/">← Openings</a>
         <div class="course-hero">
-          <div class="hero-board">${OB.miniBoard(sc.fen, c.color, sc.last)}</div>
+          <div class="hero-board">${OB.miniBoard(sc.fen, c.color, sc.last)}<div class="hero-face">${OB.face(OB.courseFace(c))}</div></div>
           <div class="hero-info">
             <h1 class="cap">${esc(c.name)}</h1>
             <div class="meta">${disc(c.color)} You play ${c.color === 'w' ? 'White' : 'Black'}${lvlPill(c)}</div>

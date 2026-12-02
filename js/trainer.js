@@ -269,7 +269,7 @@
         line.push({ san: m.san }); idx = line.length; renderArenaMoves();
         unsay();
         say(`Book move. ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
-        inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
+        inARow++; setMood(inARow >= 6 ? 'fire' : inARow >= 3 ? 'smug' : 'happy');
         timer = setTimeout(() => arenaStep(A.gen), 250);
         return true;
       }
@@ -503,7 +503,7 @@
         else {
           unsay(); // replace the "Your move" / "Play X" prompt
           say(`Book move. ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
-          inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
+          inARow++; setMood(inARow >= 6 ? 'fire' : inARow >= 3 ? 'smug' : 'happy');
         }
         if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('chad'); caption(course.kind === 'trap' ? 'They fell <em>for it.</em>' : 'Check<em>mate.</em>'); OB.sfx.brilliant(); }
         renderMoves();

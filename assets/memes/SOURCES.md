@@ -20,6 +20,8 @@ We cut out their backgrounds and resized them; otherwise they're unchanged.
 | bigbrain.png | puzzles round aced | i.kym-cdn.com/photos/images/original/002/591/655/74a.png |
 | doomer.png | time's up | i.kym-cdn.com/photos/images/original/002/732/892/2e7.png |
 | pointing.png | new best score | i.kym-cdn.com/photos/images/original/002/168/357/de2.png |
+| tired.png | course character | i.kym-cdn.com/photos/images/original/002/387/363/e4d.jpg |
+| fire.png | long streak | i.kym-cdn.com/photos/images/original/002/159/798/1fc.png |
 
 All found via [Know Your Meme](https://knowyourmeme.com/memes/wojak).
 If you made one of these drawings and want it credited differently or removed, open an issue and we'll fix it right away.

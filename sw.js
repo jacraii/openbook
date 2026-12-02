@@ -1,7 +1,7 @@
 // OpenBook service worker: makes the site work offline and installable.
 // Strategy: answer from the cache right away, then refresh the cache from the network in the background,
 // so a new version shows up on the next visit. Only this site's own files are cached (never Lichess).
-const CACHE = 'openbook-v1';
+const CACHE = 'openbook-v2';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/theme-board.css',
@@ -9,7 +9,7 @@ const CORE = [
   'js/courses-extra.js', 'js/courses-pack2.js', 'js/courses-pack3.js', 'js/courses-pack4.js', 'js/courses-deep.js',
   'js/pieces.js', 'js/faces.js', 'js/store.js', 'js/board.js', 'js/trainer.js', 'js/lichess.js', 'js/builder.js', 'js/app.js',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
-  ...['calm', 'happy', 'smug', 'facepalm', 'cry', 'sad', 'rage', 'shades', 'chad', 'npc', 'brainlet', 'bigbrain', 'doomer', 'pointing'].map(n => `assets/memes/${n}.png`),
+  ...['calm', 'happy', 'smug', 'facepalm', 'cry', 'sad', 'rage', 'shades', 'chad', 'npc', 'brainlet', 'bigbrain', 'doomer', 'pointing', 'tired', 'fire'].map(n => `assets/memes/${n}.png`),
 ];
 
 self.addEventListener('install', e => {
