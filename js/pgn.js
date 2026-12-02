@@ -66,6 +66,7 @@
         continue;
       }
       if (RESULT.test(tok)) { if (started) endGame(); continue; }
+      if (/^\$[24]$/.test(tok) && started && !skip && cur && cur.san) { cur.mark = tok === '$4' ? '??' : '?'; continue; }
       if (tok[0] === ';' || /^\$\d+$/.test(tok) || /^\d+\.(\.\.)?$/.test(tok) || /^e\.p\.?$/i.test(tok)) continue;
       if (!started) startGame();
       if (skip) {
@@ -88,6 +89,7 @@
       if (tok === ')') { cur = stack.pop() || cur; continue; }
 
       // a move, maybe glued to its number like "12.Nf3" or with !? marks
+      const mark = (/[!?]+$/.exec(tok) || [''])[0];
       const san = tok.replace(/^\d+\.+/, '').replace(/[!?]+$/, '');
       if (!san) continue;
       const g = new Game(cur.fen);
@@ -104,6 +106,7 @@
         child = makeNode(cur, { san: m.san, from: m.from, to: m.to, fen: g.fen() });
         cur.children.push(child);
       }
+      if (mark === '?' || mark === '??') child.mark = mark;
       cur = child;
     }
 
@@ -125,12 +128,19 @@
     return moveLabel(node);
   }
 
+  // A move marked ? or ?? by the side you play is a known mistake: shown with its explanation, never trained.
+  const mover = node => OB.chess.parseFen(node.fen).turn; // side to move at this node = who plays its children
+  const isMistake = (child, color) => !!color && (child.mark === '?' || child.mark === '??') && mover(child.parent) === color;
+  const goodKids = (node, color) => node.children.filter(c => !isMistake(c, color));
+  const mistakeFor = (node, san, color) => node.children.find(c => c.san === san && isMistake(c, color)) || null;
+
   // Every root-to-leaf path. Each line is an array of nodes (the root is not included).
-  function lines(root) {
+  function lines(root, color) {
     const out = [];
     const walk = (n, path) => {
-      if (!n.children.length) { if (path.length) out.push(path); return; }
-      for (const c of n.children) walk(c, path.concat([c]));
+      const kids = goodKids(n, color);
+      if (!kids.length) { if (path.length) out.push(path); return; }
+      for (const c of kids) walk(c, path.concat([c]));
     };
     walk(root, []);
     return out;
@@ -149,8 +159,9 @@
     const label = (node, force) => {
       const ply = startPly + plyOf(node) - 1;
       const num = Math.floor(ply / 2) + 1;
-      if (ply % 2 === 0) return `${num}. ${node.san}`;
-      return force ? `${num}... ${node.san}` : node.san;
+      const san = node.san + (node.mark || '');
+      if (ply % 2 === 0) return `${num}. ${san}`;
+      return force ? `${num}... ${san}` : san;
     };
     const esc = s => s.replace(/}/g, ')');
     const comment = n => (n.comment ? ` {${esc(n.comment)}}` : '');
@@ -178,5 +189,5 @@
     return head.join('\n') + '\n\n' + body + ' *\n';
   }
 
-  OB.pgn = { parse, write, lines, lineKey, lineText, pathTo, moveLabel, makeNode };
+  OB.pgn = { parse, write, lines, lineKey, lineText, pathTo, moveLabel, makeNode, goodKids, mistakeFor, isMistake };
 })(typeof window !== 'undefined' ? (window.OB = window.OB || {}) : (globalThis.OB = globalThis.OB || {}));

@@ -64,8 +64,8 @@
     const sig = raw.pgn + '|' + (raw.mastery || '') + '|' + depth;
     if (!parsed[id] || parsed[id]._sig !== sig) {
       const full = OB.pgn.parse(raw.mastery ? raw.pgn + '\n\n' + raw.mastery : raw.pgn);
-      const allLines = OB.pgn.lines(full.root);
-      const essentialKeys = new Set(raw.mastery ? OB.pgn.lines(OB.pgn.parse(raw.pgn).root).map(OB.pgn.lineKey) : allLines.map(OB.pgn.lineKey));
+      const allLines = OB.pgn.lines(full.root, raw.color);
+      const essentialKeys = new Set(raw.mastery ? OB.pgn.lines(OB.pgn.parse(raw.pgn).root, raw.color).map(OB.pgn.lineKey) : allLines.map(OB.pgn.lineKey));
       const essentials = allLines.filter(l => essentialKeys.has(OB.pgn.lineKey(l)));
       parsed[id] = {
         ...raw, _sig: sig, root: full.root, errors: full.errors,

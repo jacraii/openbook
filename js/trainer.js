@@ -219,7 +219,7 @@
     async function arenaStep(g) {
       if (g !== A.gen || done) return;
       const node = A.node;
-      if (!node.children.length) return arenaEnd('prep');
+      if (!OB.pgn.goodKids(node, course.color).length) return arenaEnd('prep');
       if (game.turn() === course.color) {
         board.movable = course.color;
         wrongHere = 0;
@@ -257,7 +257,7 @@
     function arenaMove(m) {
       if (done) return false;
       const node = A.node;
-      const child = node.children.find(c => c.san === m.san);
+      const child = OB.pgn.goodKids(node, course.color).find(c => c.san === m.san);
       if (child) {
         game.move(m.san);
         OB.store.logMove();
@@ -282,8 +282,9 @@
       board.mark(m.to, 'bad', 700);
       unsay();
       if (wrongHere >= 2) {
-        board.setArrows(node.children.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
-        say(`${esc(m.san)} isn't in your repertoire`, `Prepared here: ${node.children.map(c => c.san).join(', ')}.`, 'bad');
+        const good = OB.pgn.goodKids(node, course.color);
+        board.setArrows(good.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
+        say(`${esc(m.san)} isn't in your repertoire`, `Prepared here: ${good.map(c => c.san).join(', ')}.`, 'bad');
       } else say(`${esc(m.san)}? Not the book move.`, 'Try again.', 'bad');
       return false;
     }
@@ -509,9 +510,25 @@
         step();
         return true;
       }
-      // another move you've prepared in this position, just not this line's
       const parent = idx === 0 ? course.root : line[idx - 1];
-      if (parent.children.some(c => c.san === m.san)) {
+      // a known mistake: say exactly why it's bad
+      const known = OB.pgn.mistakeFor(parent, m.san, course.color);
+      if (known) {
+        OB.sfx.wrong();
+        stamp(known.mark || '?', 'blunder', m.to);
+        if (wrongHere === 0) { caption('Classic <em>mistake.</em>', 'bad'); mistakes++; }
+        wrongHere++;
+        inARow = 0; setMood('cry');
+        board.mark(m.to, 'bad', 700);
+        if (mode !== 'time') unsay();
+        say(`${esc(m.san)}${known.mark || '?'} A classic mistake.`, (known.comment || 'People fall for this one all the time.') + ' Try again.', 'bad');
+        if (mode === 'time') { S.endsAt -= 5000; renderHud(); }
+        if (wrongHere >= 2) board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
+        if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); setMood('rage'); }
+        return false;
+      }
+      // another move you've prepared in this position, just not this line's
+      if (OB.pgn.goodKids(parent, course.color).some(c => c.san === m.san)) {
         OB.sfx.wrong();
         board.mark(m.from, 'alt', 700);
         if (mode !== 'time') unsay();
@@ -551,7 +568,7 @@
       if (mode === 'arena') {
         if (done || !A.node || !yourTurn()) return;
         hints++;
-        board.setArrows(A.node.children.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
+        board.setArrows(OB.pgn.goodKids(A.node, course.color).map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
         return;
       }
       if (done || S.over || !line || idx >= line.length || !yourTurn()) return;

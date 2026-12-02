@@ -16,9 +16,10 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 - **Board builder**: build a course by playing moves on a board, with a note on any move. It edits the same PGN as the text box.
 - **A coach with a face**: a Wojak meme guy talks to you in chat bubbles, and his mood follows what you just did (smug on a streak, crying on a blunder, sunglasses on a clean line). Chess-annotation badges (!!, ??, #) pop on the square.
 - **Night and Day themes**: warm dark (default) or cream and wood. Sun/moon button in the header.
+- **Known mistakes explained**: play a classic mistake (marked `?` in a course's PGN) and the coach tells you exactly why it's bad.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **49 opening courses and 13 traps: 162 Essentials lines, 275 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
+- **49 opening courses and 13 traps: 190 Essentials lines, 301 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
   - White: Italian, London, Scotch, Scotch Four Knights, Vienna, Ruy Lopez, King's Gambit, Danish Gambit, Halloween Gambit, Two Knights & Fried Liver, King's Indian Attack, Bishop's Opening, English, Queen's Gambit, Colle-Zukertort, Alapin, Smith-Morra, Evans Gambit, Jobava London, Trompowsky, Catalan, Réti.
   - Black: Caro-Kann, Queen's Gambit Declined, Slav, Nimzo-Indian, Sicilian Dragon, Accelerated Dragon, Sicilian Najdorf, French, Philidor, Scandinavian, King's Indian, Dutch, Pirc, Petroff, Alekhine, Grünfeld, Modern Benoni, Tarrasch, QGA, Traxler, 1...e5 for Black.
   - Counter courses: Counter the London, Caro-Kann, Scandinavian, French, Vienna and English.
@@ -27,7 +28,9 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 
 Arena and coverage use the [Lichess opening explorer](https://lichess.org/api#tag/Opening-Explorer), which needs a free Lichess account. OpenBook signs in with "Sign in with Lichess" (OAuth with PKCE, no server, no permissions requested), and the token stays in your browser.
 
-Coming next (see [PLAN.md](PLAN.md)): offline support and hosting.
+**Play it:** https://jacraii.github.io/openbook/
+
+Coming next (see [PLAN.md](PLAN.md)): offline support, deeper courses.
 
 ## Run it
 It's plain HTML, CSS and JavaScript with no build step.
