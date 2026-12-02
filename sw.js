@@ -1,7 +1,7 @@
 // OpenBook service worker: makes the site work offline and installable.
-// Strategy: answer from the cache right away, then refresh the cache from the network in the background,
-// so a new version shows up on the next visit. Only this site's own files are cached (never Lichess).
-const CACHE = 'openbook-v2';
+// Strategy: network first. Online, you always get the newest version (and it's saved for later);
+// offline, the saved copy is used. Only this site's own files are cached (never Lichess).
+const CACHE = 'openbook-v3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/theme-board.css',
@@ -13,7 +13,8 @@ const CORE = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // 'reload' skips the browser's HTTP cache so the saved copy is the newest one
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -23,9 +24,16 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // Lichess etc. go straight to the network
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const cached = await cache.match(e.request, { ignoreSearch: true });
-    const fresh = fetch(e.request).then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => cached);
-    return cached || fresh;
-  }));
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      // 'no-cache' asks the server if the file changed (a quick check), so updates show up right away
+      const res = await fetch(e.request, { cache: 'no-cache' });
+      if (res.ok) cache.put(e.request, res.clone());
+      return res;
+    } catch (err) {
+      const cached = await cache.match(e.request, { ignoreSearch: true });
+      return cached || Response.error();
+    }
+  })());
 });

@@ -62,7 +62,7 @@
   <script src="js/app.js"></script>
   <script>
     // offline + installable on the real site (not on localhost, so local edits always show)
-    if ("serviceWorker" in navigator && !/^(localhost|127.0.0.1)$/.test(location.hostname)) navigator.serviceWorker.register("sw.js");
+    if ("serviceWorker" in navigator && !/^(localhost|127.0.0.1)$/.test(location.hostname)) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
   </script>
 </body>
 </html>
