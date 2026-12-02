@@ -14,7 +14,7 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 - **Arena**: your opponent plays the moves real Lichess players at your rating play. When they leave your course, you see which move it was and how often it's played. Each course keeps its own Arena rating.
 - **Coverage**: how often real opponents stay inside your course, and the biggest gaps to fix.
 - **Board builder**: build a course by playing moves on a board, with a note on any move. It edits the same PGN as the text box.
-- **A coach with a face**: an original meme-guy doodle talks to you in chat bubbles, and his mood follows what you just did (smug on a streak, crying on a blunder, sunglasses on a clean line). Chess-annotation badges (!!, ??, #) pop on the square.
+- **A coach with a face**: a Wojak meme guy talks to you in chat bubbles, and his mood follows what you just did (smug on a streak, crying on a blunder, sunglasses on a clean line). Chess-annotation badges (!!, ??, #) pop on the square.
 - **Night and Day themes**: warm dark (default) or cream and wood. Sun/moon button in the header.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
@@ -58,7 +58,7 @@ node tests/pgn.test.js
 | `js/trainer.js` | All game modes: Learn, Practice, Drill, Time trial, Puzzles, Arena |
 | `js/lichess.js` | Sign in with Lichess, opening explorer, coverage |
 | `js/builder.js` | Board builder for courses |
-| `js/faces.js` | The meme-guy reaction drawings (original SVG) |
+| `js/faces.js` | Picks the Wojak meme image for each coach mood |
 | `js/courses-extra.js` | Full mastery lines for the first 13 courses |
 | `js/courses-pack2.js` | Counter courses and 14 more openings |
 | `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
@@ -71,7 +71,8 @@ Pull requests are welcome. Good first contributions:
 - Fix a bug or polish the design. Open an issue first for big changes.
 
 ## Credits
-- Chess rules engine, board, piece artwork and the meme-guy doodles: drawn and written for this project, MIT licensed.
+- Chess rules engine, board and piece artwork: written for this project, MIT licensed.
+- Wojak meme images in `assets/memes/`: classic third-party internet memes, **not** covered by the MIT license. Sources are listed in [assets/memes/SOURCES.md](assets/memes/SOURCES.md).
 - Real-player move data: the [Lichess opening explorer](https://lichess.org) (free and open source).
 - Spaced repetition: the [FSRS algorithm](https://github.com/open-spaced-repetition/fsrs4anki) by the Open Spaced Repetition project (v4.5 formulas and default weights).
 - Opening moves are standard chess theory; the notes in the starter courses were written for OpenBook.

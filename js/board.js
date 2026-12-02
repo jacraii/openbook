@@ -254,8 +254,8 @@
     const b = document.createElement('div');
     b.className = 'b-badge ' + (kind || '');
     b.textContent = text;
-    b.style.left = `${(x + 1) * 12.5}%`;
-    b.style.top = `${y * 12.5}%`;
+    b.style.left = `${Math.min((x + 1) * 12.5, 96)}%`;
+    b.style.top = `${Math.max(y * 12.5, 4)}%`;
     this.el.appendChild(b);
     setTimeout(() => b.classList.add('out'), 1100);
     setTimeout(() => b.remove(), 1500);

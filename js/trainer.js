@@ -83,7 +83,7 @@
     new MutationObserver(() => {
       const b = resultEl.querySelector('.big');
       if (!b || resultEl.querySelector('.r-face')) return;
-      const m = /best|clean|locked/i.test(b.textContent) && b.classList.contains('ok') ? 'shades' : b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
+      const m = /best|clean|locked/i.test(b.textContent) && b.classList.contains('ok') ? 'chad' : b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
       b.insertAdjacentHTML('beforebegin', `<div class="r-face">${OB.face(m)}</div>`);
       setMood(m);
     }).observe(resultEl, { childList: true });
@@ -151,7 +151,7 @@
       if (sq != null && sq >= 0) board.badge(sq, text, kind);
       const s = $('#stamp');
       s.className = 'stamp';
-      s.innerHTML = OB.face({ brilliant: 'smug', blunder: 'cry', mate: 'shades' }[kind] || 'calm');
+      s.innerHTML = OB.face({ brilliant: 'shades', blunder: 'cry', mate: 'chad' }[kind] || 'calm');
       void s.offsetWidth; // restart the animation
       s.className = 'stamp show ' + kind;
     }
@@ -244,7 +244,7 @@
         line.push({ san: m.san }); idx = line.length; renderArenaMoves();
         unsay();
         say(`Book move. ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
-        inARow++; setMood(inARow >= 3 ? 'smug' : 'calm');
+        inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
         setTimeout(arenaStep, 250);
         return true;
       }
@@ -472,9 +472,9 @@
         else {
           unsay(); // replace the "Your move" / "Play X" prompt
           say(`Book move. ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
-          inARow++; setMood(inARow >= 3 ? 'smug' : 'calm');
+          inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
         }
-        if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('shades'); }
+        if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('chad'); }
         renderMoves();
         step();
         return true;
