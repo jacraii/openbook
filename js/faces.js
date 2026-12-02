@@ -37,6 +37,7 @@
     'counter-scandinavian': 'smug', 'counter-english': 'smug',
     caro: 'calm', slav: 'calm', qgd: 'calm', tarrasch: 'calm', 'counter-e4-e5': 'calm',
     french: 'doomer', petroff: 'tired', philidor: 'tired',
+    budapest: 'rage', 'grand-prix': 'rage', benko: 'chad', sveshnikov: 'bigbrain', 'queens-indian': 'calm', modern: 'smug', bird: 'shades', stonewall: 'npc',
     'counter-london': 'pointing', 'counter-vienna': 'shades',
   };
   OB.courseFace = function (c) {
