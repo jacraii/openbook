@@ -10,7 +10,7 @@
       color: 'w',
       level: 'Beginner',
       blurb: '1.e4 e5 2.Nf3 Nc6 3.Bc4. Fast development, pressure on f7, castle early.',
-      vibe: "Classic taste. Goes for f7 every game and isn't sorry about it.",
+      vibe: 'Bishop to c4. Stare at f7. Wait.',
       pgn: `{The Italian: e4, Nf3, Bc4. You develop fast, aim a bishop at f7 and castle early. These lines cover the replies you will meet most.}
 1. e4 {Take the center and open lines for your queen and light-squared bishop.} e5
 2. Nf3 {Develop with a threat: the e5 pawn is attacked.} Nc6

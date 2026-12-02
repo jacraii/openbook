@@ -99,6 +99,7 @@
       return false;
     },
     logMove() { const t = today(); data.days[t] = (data.days[t] || 0) + 1; save(); },
+    movesToday() { return data.days[today()] || 0; },
     saveCourse(c) {
       data.courses[c.id] = { ...c, custom: true };
       delete parsed[c.id];
@@ -135,11 +136,38 @@
       });
     } catch (e) { /* sound is optional */ }
   }
+  // a short filtered noise burst: sounds like a wooden piece landing
+  function knock(freq = 1800, gain = 0.35, dur = 0.05) {
+    if (!data.settings.sound) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = gain;
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start();
+    } catch (e) { /* sound is optional */ }
+  }
+  // a low pitch drop: the "boom" for a blunder
+  function boom() {
+    if (!data.settings.sound) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.5);
+    } catch (e) { /* sound is optional */ }
+  }
   OB.sfx = {
-    move: () => tone([520], { dur: 0.06, gain: 0.05 }),
-    capture: () => tone([330, 260], { type: 'square', dur: 0.07, gain: 0.03, step: 0.03 }),
-    wrong: () => tone([220, 165], { type: 'sawtooth', dur: 0.12, gain: 0.04, step: 0.08 }),
-    right: () => tone([880, 1320], { dur: 0.08, gain: 0.04, step: 0.05 }),
-    done: () => tone([660, 880, 1320, 1760], { type: 'sine', dur: 0.18, gain: 0.06, step: 0.07 }),
+    move: () => knock(1700, 0.32),
+    capture: () => { knock(900, 0.45, 0.07); tone([180], { type: 'sine', dur: 0.08, gain: 0.05 }); },
+    wrong: () => { boom(); tone([196, 147], { type: 'square', dur: 0.1, gain: 0.025, step: 0.09 }); },
+    right: () => { knock(1700, 0.3); tone([1046, 1568], { type: 'sine', dur: 0.09, gain: 0.035, step: 0.05 }); },
+    brilliant: () => tone([1318, 1976], { type: 'sine', dur: 0.22, gain: 0.07, step: 0.08 }),
+    done: () => tone([659, 880, 1318], { type: 'triangle', dur: 0.2, gain: 0.06, step: 0.08 }),
   };
 })(window.OB = window.OB || {});

@@ -32,34 +32,41 @@
   const lvlPill = c => (c.level === 'Trap' ? '<span class="lvl trap">Trap</span>' : c.level === 'Spicy' ? '<span class="lvl spicy">Spicy</span>' : '') + (c.custom ? '<span class="lvl mine">Yours</span>' : '');
 
   // ---------- header chips: streak and due ----------
+  const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z"/></svg>';
+  const DAILY_GOAL = 30; // moves a day
   function renderChips() {
     let due = 0, first = null;
     for (const c of OB.store.allCourses()) { const s = OB.store.courseStats(c); if (s.due && !first) first = c; due += s.due; }
     const streak = OB.store.streak();
+    const today = OB.store.movesToday();
+    const p = Math.min(100, Math.round(today / DAILY_GOAL * 100));
+    const tier = streak >= 30 ? 'legend' : streak >= 7 ? 'hot' : streak >= 3 ? 'warm' : '';
     document.getElementById('chips').innerHTML = `
-      <span class="chip-stat streak ${streak ? 'on' : ''}" title="Days in a row you've trained">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z"/></svg>${streak}
-      </span>
+      ${streak ? `<span class="chip-stat streak ${tier}" title="${streak}-day streak · today ${today}/${DAILY_GOAL} moves" style="--p:${p}">
+        <span class="ring">${FLAME}</span>${streak} day${streak > 1 ? 's' : ''}
+      </span>` : ''}
       ${due ? `<a class="chip-stat due" href="#/train/${first.id}/practice" title="Lines ready to review">${due} due</a>` : ''}`;
   }
 
+  // light ranks from lines learned
+  const RANKS = [[0, 'Fresh account'], [5, 'Book Worm'], [20, 'Theory Nerd'], [50, 'Prep Goblin'], [100, 'Walking Opening Book'], [200, 'Engine in Disguise']];
+  const rankOf = n => RANKS.filter(r => n >= r[0]).pop()[1];
+
   // ---------- home / openings ----------
-  function card(c) {
+  function card(c, big) {
     const s = OB.store.courseStats(c);
     const pct = s.total ? Math.round(s.learned / s.total * 100) : 0;
     const sc = OB.showcase(c);
     const link = s.due ? ['practice', `Review ${s.due} →`] : s.learned < s.total ? ['learn', s.learned ? 'Keep going →' : 'Play line 1 →'] : ['drill', 'Drill it →'];
     return `
-      <article class="course">
+      <article class="course ${c.kind === 'trap' ? 'is-trap' : ''} ${big ? 'pick' : ''}">
         <a class="course-link" href="#/course/${c.id}" aria-label="${esc(c.name)}"></a>
-        ${OB.miniBoard(sc.fen, c.color, sc.last)}
+        <div class="thumb">${OB.miniBoard(sc.fen, c.color, sc.last)}${c.kind === 'trap' ? '<span class="trap-badge">??</span>' : ''}</div>
         <div class="course-body">
-          <h3>${disc(c.color)}${esc(c.name)}${lvlPill(c)}</h3>
+          <h3>${esc(c.name)}${lvlPill(c)}</h3>
+          <div class="side-word">${c.color === 'w' ? 'White' : 'Black'}${c.kind === 'trap' ? ' · trap' : ` · ${s.total} lines`}</div>
           <p>${esc(c.blurb || '')}</p>
-          <div class="course-foot">
-            <div class="bar"><i style="width:${pct}%"></i></div>
-            <span class="num">${s.learned}/${s.total}</span>
-          </div>
+          ${s.learned ? `<div class="course-foot"><div class="bar"><i style="width:${pct}%"></i></div><span class="num">${s.learned}/${s.total}</span></div>` : ''}
           <a class="go" href="#/train/${c.id}/${link[0]}">${link[1]}</a>
         </div>
       </article>`;
@@ -70,7 +77,7 @@
   function openingOfTheDay(all) {
     const openings = all.filter(c => !c.custom && c.kind !== 'trap');
     const day = Math.max(0, Math.floor((Date.now() - SERIES_START) / 86400000));
-    return openings[day % openings.length];
+    return { c: openings[day % openings.length], day: day + 1 };
   }
 
   function listCourses() {
@@ -89,38 +96,49 @@
   function renderGrid() {
     const list = listCourses();
     const add = (filter === 'all' || filter === 'mine') && !search.trim()
-      ? `<a class="course add" href="#/create"><span class="plus">+</span><div class="course-body"><h3>Make your own</h3><p>${filter === 'mine' && !list.length ? 'No custom courses yet. Build one on the board or paste a PGN.' : 'Build a course on the board, paste a PGN or import a Lichess study.'}</p></div></a>`
+      ? `<a class="course add" href="#/create"><div class="thumb"><span class="plus">+</span></div><div class="course-body"><h3>Make your own</h3><p>${filter === 'mine' && !list.length ? 'No custom courses yet. Build one on the board or paste a PGN.' : 'Build a course on the board, paste a PGN or import a Lichess study.'}</p></div></a>`
       : '';
-    view.querySelector('#grid').innerHTML = list.map(card).join('') + add || '<p class="empty">Nothing matches that. Try another word.</p>';
+    view.querySelector('#grid').innerHTML = list.map(c => card(c)).join('') + add || '<p class="empty">Nothing matches that. Try another word.</p>';
   }
 
   function home() {
     const all = OB.store.allCourses();
-    const today = openingOfTheDay(all);
-    let cont = null;
-    for (const c of all) { const s = OB.store.courseStats(c); if (s.due) { cont = { c, due: s.due }; break; } }
-    if (!cont) for (const c of all) { const s = OB.store.courseStats(c); if (s.learned && s.learned < s.total) { cont = { c, due: 0 }; break; } }
+    const { c: today, day } = openingOfTheDay(all);
+    const stats = all.map(c => ({ c, s: OB.store.courseStats(c) }));
+    const started = stats.filter(x => x.s.learned).sort((a, b) => b.s.due - a.s.due);
+    const learned = stats.reduce((n, x) => n + x.s.learned, 0);
+    const openings = stats.filter(x => x.c.kind !== 'trap' && !x.c.custom);
+    const startedOpenings = openings.filter(x => x.s.learned).length;
+    const cont = started[0] ? { c: started[0].c, due: started[0].s.due } : null;
     const sc = today ? OB.showcase(today) : null;
     view.innerHTML = `
       <section class="home-hero">
         <div class="hero-left">
-          <h1 class="cap">Stop losing by <em>move 8.</em></h1>
-          <p class="lead">Pick an opening, play the moves yourself, and get quizzed until it's muscle memory. Free, no account.</p>
+          <h1 class="cap tilt">Stop losing by <em>move 8.</em></h1>
+          <p class="lead">Free. No account. Just reps.</p>
           <div class="row-btns">
             ${cont
               ? `<a class="btn primary" href="#/train/${cont.c.id}/${cont.due ? 'practice' : 'learn'}">Keep going: ${esc(cont.c.name)}${cont.due ? ` (${cont.due} due)` : ''}</a>`
               : '<a class="btn primary" href="#openings">Pick an opening</a>'}
           </div>
+          <div class="series">
+            <span><b>${startedOpenings}/${openings.length}</b> openings started</span>
+            <span class="rank">${rankOf(learned)}${learned ? ` · ${learned} line${learned > 1 ? 's' : ''}` : ''}</span>
+          </div>
         </div>
         ${today ? `
         <a class="today" href="#/course/${today.id}">
-          <div class="today-top"><span class="today-tag">Today's opening</span><b>${esc(today.name)}</b></div>
+          <div class="today-top"><span class="today-tag">Day ${day} of learning every opening</span><b>${esc(today.name)}</b></div>
           <div class="today-board">${OB.miniBoard(sc.fen, today.color, sc.last)}</div>
-          <div class="today-face">${OB.face('chad')}</div>
-          <p class="today-vibe">${esc(today.vibe || today.blurb || '')}</p>
           <span class="go">Learn it in 5 min →</span>
-        </a>` : ''}
+        </a>
+        <div class="hero-chad">${OB.face('chad')}</div>` : ''}
       </section>
+      ${started.length ? `
+      <section class="pickup">
+        <h2 class="row-title">Pick up where you left off</h2>
+        <div class="pickup-row">${started.slice(0, 4).map(x => card(x.c, true)).join('')}</div>
+      </section>` : ''}
       <section class="openings" id="openings">
         <div class="filters" role="tablist" aria-label="Filter openings">
           ${[['all', 'All'], ['w', 'Play as White'], ['b', 'Play as Black'], ['trap', 'Traps'], ['mine', 'Mine']].map(([k, n]) =>

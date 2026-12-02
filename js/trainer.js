@@ -40,7 +40,8 @@
       <div class="trainer mode-${mode}">
         <header class="t-head">
           <a class="icon-btn" href="#/course/${course.id}" aria-label="Back to course">←</a>
-          <div class="t-title"><h2>${esc(course.name)}</h2><span id="sub">${cur.name}</span></div>
+          <div class="t-title"><h2>${esc(course.name)}</h2><span id="sub">${cur.name} · ${sub[mode]}</span></div>
+          <div class="hud" id="hud" hidden></div>
         </header>
         <div class="t-left">
           <div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div>
@@ -51,20 +52,18 @@
             <div class="coach-face" id="coach-face">${OB.face('calm')}</div>
             <div class="feed" id="feed" aria-live="polite"></div>
           </div>
-          <div class="hud" id="hud" hidden></div>
           <div class="t-result" id="result" hidden></div>
-          <nav class="modes" aria-label="Modes">
-            <a class="mode on" href="#/train/${course.id}/${mode}"><b>${cur.name}</b><span>${sub[mode]}</span></a>
-            ${MODES.filter(m => m.id !== mode).map(m => `<a class="mode" href="#/train/${course.id}/${m.id}" title="${m.tip}"><b>${m.name}</b><span>${sub[m.id]}</span></a>`).join('')}
-          </nav>
-          <div class="t-progress" id="progress"></div>
-          <details class="lines" id="lines"><summary>All lines</summary><ol></ol></details>
-        </aside>
-        <div class="t-actions">
+          <div class="t-actions">
           <button class="btn subtle" id="hint" title="Hint (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
           <button class="btn subtle" id="restart" title="Restart (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>Restart</button>
           <button class="btn subtle" id="flip" title="Flip board (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Flip</button>
-        </div>
+          </div>
+          <div class="t-progress" id="progress"></div>
+          <nav class="modes" aria-label="Modes">
+            ${MODES.map(m => `<a class="mode ${m.id === mode ? 'on' : ''}" href="#/train/${course.id}/${m.id}" title="${m.tip}">${m.name}</a>`).join('')}
+          </nav>
+          <details class="lines" id="lines"><summary>All lines</summary><ol></ol></details>
+        </aside>
       </div>`;
 
     const $ = sel => root.querySelector(sel);
@@ -127,11 +126,13 @@
       if (mode === 'learn' || mode === 'practice') { hud.hidden = true; return; }
       hud.hidden = false;
       const best = OB.store.best(course.id, mode);
-      if (mode === 'drill') hud.innerHTML = `<div><b>${S.streak}</b><span>streak</span></div><div><b>${best}</b><span>best</span></div><div><b>${S.played}</b><span>lines</span></div>`;
-      if (mode === 'puzzles') hud.innerHTML = `<div><b>${S.solved}/${S.played}</b><span>solved</span></div><div><b>${Math.min(S.played + (done ? 0 : 1), PUZZLES_PER_ROUND)}/${PUZZLES_PER_ROUND}</b><span>puzzle</span></div><div><b>${best}</b><span>best</span></div>`;
+      const flame = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z"/></svg>';
+      const bestTxt = best ? `<span class="hud-best">best ${best}</span>` : '';
+      if (mode === 'drill') hud.innerHTML = `<span class="hud-main ${S.streak ? 'lit' : ''}">${flame}<b>${S.streak}</b> streak</span>${bestTxt}`;
+      if (mode === 'puzzles') hud.innerHTML = `<span class="hud-main"><b>${S.solved}</b>/${PUZZLES_PER_ROUND} solved</span>${bestTxt}`;
       if (mode === 'time') {
         const left = S.endsAt ? Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000)) : TIME_LIMIT;
-        hud.innerHTML = `<div class="${left <= 10 && S.endsAt ? 'hot' : ''}"><b>${left}s</b><span>time</span></div><div><b>${S.score}</b><span>score</span></div><div><b>${best}</b><span>best</span></div>`;
+        hud.innerHTML = `<span class="hud-main ${left <= 10 && S.endsAt ? 'hot' : ''}"><b>${left}s</b></span><span class="hud-main"><b>${S.score}</b> pts</span>${bestTxt}`;
       }
     }
 
@@ -148,12 +149,32 @@
 
     // a chess-annotation badge on the square + the meme guy popping out from the board edge
     function stamp(text, kind, sq) {
-      if (sq != null && sq >= 0) board.badge(sq, text, kind);
+      let side = 'right';
+      if (sq != null && sq >= 0) {
+        board.badge(sq, text, kind);
+        side = board.sqToXY(sq)[0] >= 4 ? 'left' : 'right'; // stay away from the square that matters
+      }
       const s = $('#stamp');
       s.className = 'stamp';
       s.innerHTML = OB.face({ brilliant: 'shades', blunder: 'cry', mate: 'chad' }[kind] || 'calm');
       void s.offsetWidth; // restart the animation
-      s.className = 'stamp show ' + kind;
+      s.className = `stamp show ${kind} ${side}`;
+      if (kind === 'blunder') {
+        const b = $('#board');
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+      }
+    }
+
+    // a big meme caption over the board for the big moments
+    function caption(html, kind = '') {
+      const frame = $('.board-frame');
+      const old = frame.querySelector('.cap-over');
+      if (old) old.remove();
+      const c = document.createElement('div');
+      c.className = 'cap-over ' + kind;
+      c.innerHTML = html;
+      frame.appendChild(c);
+      setTimeout(() => c.remove(), 1500);
     }
 
     function renderMoves() {
@@ -175,7 +196,7 @@
       feed = []; $('#feed').innerHTML = '';
       $('#hud').hidden = false;
       A.rating = arenaRating();
-      $('#hud').innerHTML = `<div><b>${A.rating}</b><span>arena rating</span></div><div><b>${S.solved}</b><span>wins</span></div><div><b>${S.played}</b><span>games</span></div>`;
+      $('#hud').innerHTML = `<span class="hud-main"><b>${A.rating}</b> rated</span><span class="hud-best">${S.solved}/${S.played} wins</span>`;
       const r = $('#result');
       if (!OB.lichess.token()) {
         r.hidden = false;
@@ -250,6 +271,7 @@
       }
       OB.sfx.wrong();
       stamp('??', 'blunder', m.to);
+      if (wrongHere === 0) caption('?? <em>Bro.</em>', 'bad');
       inARow = 0; setMood('cry');
       wrongHere++;
       if (wrongHere === 1) mistakes++;
@@ -281,7 +303,7 @@
         <p>${reason}${mistakes ? ` You also left your repertoire ${mistakes} time${mistakes > 1 ? 's' : ''}.` : ''}</p>
         <div class="row-btns"><button class="btn primary" id="again">Next game <kbd>Enter</kbd></button>
         ${why === 'gap' ? `<a class="btn ghost" href="#/edit/${course.id}">Add a line</a>` : ''}</div>`;
-      $('#hud').innerHTML = `<div><b>${A.rating}</b><span>arena rating</span></div><div><b>${S.solved}</b><span>wins</span></div><div><b>${S.played}</b><span>games</span></div>`;
+      $('#hud').innerHTML = `<span class="hud-main"><b>${A.rating}</b> rated</span><span class="hud-best">${S.solved}/${S.played} wins</span>`;
       r.querySelector('#again').onclick = arenaStart;
       r.querySelector('#again').focus();
     }
@@ -474,7 +496,7 @@
           say(`Book move. ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
           inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
         }
-        if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('chad'); }
+        if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('chad'); caption(course.kind === 'trap' ? 'They fell <em>for it.</em>' : 'Check<em>mate.</em>'); OB.sfx.brilliant(); }
         renderMoves();
         step();
         return true;
@@ -490,6 +512,7 @@
       }
       OB.sfx.wrong();
       stamp('??', 'blunder', m.to);
+      if (wrongHere === 0) caption('?? <em>Bro.</em>', 'bad');
       inARow = 0; setMood('cry');
       wrongHere++;
       if (wrongHere === 1) mistakes++;
@@ -549,7 +572,11 @@
         timer = setTimeout(nextInQueue, 250);
         return;
       }
-      if (clean) stamp('!!', 'brilliant', line.length ? line[line.length - 1].to : -1);
+      if (clean) {
+        stamp('!!', 'brilliant', line.length ? line[line.length - 1].to : -1);
+        if (!/#$/.test(line[line.length - 1].san)) caption(course.kind === 'trap' ? 'They fell <em>for it.</em>' : 'Book <em>move.</em>');
+        OB.sfx.brilliant();
+      }
       OB.sfx.done();
       const r = $('#result');
       r.hidden = false;
