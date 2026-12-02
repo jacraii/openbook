@@ -306,3 +306,53 @@ input:focus, textarea:focus { outline: none; border-color: var(--cyan); box-shad
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---------- added in phase 2: modes, stamps, opening of the day ---------- */
+.theme-btn { font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 7px 10px; margin-left: 6px; background: transparent; color: var(--cyan); border: 1px solid rgba(0, 229, 255, .45); cursor: pointer; }
+.theme-btn:hover { background: rgba(0, 229, 255, .1); }
+.section small { font-size: 11px; letter-spacing: .08em; text-transform: none; color: var(--muted); font-family: var(--sans); }
+.lvl.trap { color: var(--red); border-color: rgba(255, 42, 109, .55); }
+.lvl.spicy { color: #ff9f1c; border-color: rgba(255, 159, 28, .55); }
+.grid.traps { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.grid.traps .course p { font-size: 13px; }
+
+.otd { position: relative; display: grid; gap: 6px; justify-items: start; padding: 22px 24px; margin: 0 0 10px; text-decoration: none !important; color: var(--text); background: linear-gradient(120deg, rgba(252, 238, 10, .1), rgba(0, 229, 255, .06)); border: 1px solid rgba(252, 238, 10, .45); clip-path: var(--clip); --cut: 18px; overflow: hidden; }
+.otd:hover { border-color: var(--yellow); }
+.otd-tag { font: 700 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--yellow); }
+.otd-name { font: 700 clamp(24px, 4vw, 34px) var(--mono); }
+.otd-vibe { margin: 0 0 6px; color: var(--text-2); max-width: 60ch; font-style: italic; }
+.badge-bang { position: absolute; right: 22px; top: 50%; transform: translateY(-50%) rotate(8deg); width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font: 900 34px var(--mono); color: #fff; background: #1fb59a; box-shadow: 0 0 0 4px #0b0d16, 0 0 24px rgba(31, 181, 154, .6); }
+
+.vibe { margin: 14px 0 0; padding: 14px 16px; border: 1px dashed var(--line); color: var(--text-2); font-style: italic; }
+.vibe-tag { display: block; font: 700 11px var(--mono); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 4px; }
+.mode-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 14px; }
+.mode-card { display: grid; gap: 4px; padding: 14px 16px; background: var(--s1); border: 1px solid var(--line); color: var(--text); text-decoration: none !important; }
+.mode-card:hover { border-color: var(--yellow); }
+.mode-card b { font: 700 14px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--yellow); }
+.mode-card span { font-size: 13px; color: var(--muted); }
+
+.hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hud[hidden] { display: none; }
+.hud div { background: var(--s1); border: 1px solid var(--line); padding: 8px 10px; text-align: center; }
+.hud b { display: block; font: 700 22px var(--mono); color: var(--yellow); }
+.hud span { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.hud .hot b { color: var(--red); animation: pulse .6s ease-in-out infinite; }
+
+.board-frame { position: relative; }
+.stamp { position: absolute; right: 6%; top: 6%; z-index: 30; width: 18%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font: 900 clamp(22px, 5vw, 46px)/1 var(--mono); color: #fff; opacity: 0; pointer-events: none; transform: scale(.3) rotate(-20deg); }
+.stamp.show { animation: stamp 1.3s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.stamp.brilliant { background: #1fb59a; box-shadow: 0 0 0 4px #0b0d16, 0 0 30px rgba(31, 181, 154, .7); }
+.stamp.blunder { background: #e2343b; box-shadow: 0 0 0 4px #0b0d16, 0 0 30px rgba(226, 52, 59, .7); }
+.stamp.mate { background: #111; box-shadow: 0 0 0 4px var(--yellow), 0 0 30px rgba(252, 238, 10, .6); }
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(.3) rotate(-20deg); }
+  18% { opacity: 1; transform: scale(1.1) rotate(6deg); }
+  30% { transform: scale(1) rotate(0); }
+  80% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(.9) rotate(0); }
+}
+@media (max-width: 560px) {
+  .badge-bang { width: 52px; height: 52px; font-size: 24px; right: 12px; top: 16px; transform: rotate(8deg); }
+  .otd { padding-right: 76px; }
+  .hud { order: 0; }
+}

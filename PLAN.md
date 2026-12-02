@@ -19,8 +19,8 @@ with no subscription, no account, and no copied logos, text, art or courses.
 - Our own chess rules engine and our own SVG pieces, so there are no outside files to license.
 
 ## Phases (one at a time)
-1. **Core**: rules engine (tested with perft), board, PGN import, starter courses, Learn, Practice (FSRS), backup.
-2. **Modes**: Drill, Time trial, Puzzles, streaks and stats.
+1. **Core** (done): rules engine (tested with perft), board, PGN import, starter courses, Learn, Practice (FSRS), backup.
+2. **Modes** (done): Drill, Time trial, Puzzles, trap pack, 13 openings, opening of the day, Board style.
 3. **Builder**: build a course by playing moves on the board and typing notes; PGN export.
 4. **Lichess**: import a study, coverage score, Arena mode against real-player moves.
 5. **Polish**: offline (PWA), sounds, keyboard shortcuts, hosting on GitHub Pages.

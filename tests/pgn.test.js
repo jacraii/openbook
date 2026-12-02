@@ -3,6 +3,9 @@
 require('../js/chess.js');
 require('../js/pgn.js');
 require('../js/courses.js');
+globalThis.window = globalThis;
+require('../js/courses-more.js');
+require('../js/traps.js');
 const { parse, write, lines, lineKey } = globalThis.OB.pgn;
 
 let failed = 0;

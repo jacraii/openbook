@@ -136,6 +136,9 @@
 
   const lineKey = line => line.map(n => n.san).join(' ');
 
+  // "1.e4 e5 2.Nf3 Nc6": numbers on White's moves only (and on a first move by Black)
+  const lineText = line => line.map((n, i) => { const lab = moveLabel(n); return i > 0 && lab.includes('...') ? n.san : lab; }).join(' ');
+
   // Write a tree back out as PGN text, first child as the main line, the rest as variations.
   function write(root, headers = {}) {
     const start = parseFen(root.fen);
@@ -173,5 +176,5 @@
     return head.join('\n') + '\n\n' + body + ' *\n';
   }
 
-  OB.pgn = { parse, write, lines, lineKey, pathTo, moveLabel, makeNode };
+  OB.pgn = { parse, write, lines, lineKey, lineText, pathTo, moveLabel, makeNode };
 })(typeof window !== 'undefined' ? (window.OB = window.OB || {}) : (globalThis.OB = globalThis.OB || {}));

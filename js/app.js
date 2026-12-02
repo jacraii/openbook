@@ -39,7 +39,7 @@
     return `
       <article class="course ${c.color}">
         <a class="course-link" href="#/course/${c.id}" aria-label="${esc(c.name)} details"></a>
-        <div class="course-top"><span class="side ${c.color}">${sideName(c.color)}</span>${c.level ? `<span class="lvl">${esc(c.level)}</span>` : ''}${c.custom ? '<span class="lvl mine">Yours</span>' : ''}</div>
+        <div class="course-top"><span class="side ${c.color}">${sideName(c.color)}</span>${c.level ? `<span class="lvl ${c.level === 'Trap' ? 'trap' : c.level === 'Spicy' ? 'spicy' : ''}">${esc(c.level)}</span>` : ''}${c.custom ? '<span class="lvl mine">Yours</span>' : ''}</div>
         <h3>${esc(c.name)}</h3>
         <p>${esc(c.blurb || '')}</p>
         <div class="bar"><i style="width:${pct}%"></i></div>
@@ -47,12 +47,21 @@
       </article>`;
   }
 
+  // "Opening of the day": a daily series that walks through every opening, one per day.
+  const SERIES_START = new Date(2026, 11, 1);
+  function openingOfTheDay(all) {
+    const openings = all.filter(c => !c.custom && c.kind !== 'trap');
+    const day = Math.max(0, Math.floor((Date.now() - SERIES_START) / 86400000));
+    return { c: openings[day % openings.length], n: day + 1 };
+  }
+
   function library() {
     const all = OB.store.allCourses();
     let due = 0, learned = 0;
     for (const c of all) { const s = OB.store.courseStats(c); due += s.due; learned += s.learned; }
     const streak = OB.store.streak();
-    const group = (title, list, extra = '') => (list.length || extra) ? `<h2 class="section">${title}</h2><div class="grid">${list.map(card).join('')}${extra}</div>` : '';
+    const group = (title, list, extra = '', cls = '') => (list.length || extra) ? `<h2 class="section">${title}</h2><div class="grid ${cls}">${list.map(card).join('')}${extra}</div>` : '';
+    const otd = openingOfTheDay(all);
     view.innerHTML = `
       <section class="hero">
         <div class="hero-text">
@@ -66,8 +75,17 @@
           <div class="stat"><b>${streak}</b><span>day streak</span></div>
         </div>
       </section>
-      ${group('White repertoires', all.filter(c => c.color === 'w' && !c.custom))}
-      ${group('Black repertoires', all.filter(c => c.color === 'b' && !c.custom))}
+      ${otd.c ? `
+      <a class="otd ${otd.c.color}" href="#/course/${otd.c.id}">
+        <div class="otd-tag">Day ${otd.n} · opening of the day</div>
+        <div class="otd-name">${esc(otd.c.name)}</div>
+        <p class="otd-vibe">${esc(otd.c.vibe || otd.c.blurb || '')}</p>
+        <span class="btn primary sm">Learn it today</span>
+        <span class="badge-bang" aria-hidden="true">!!</span>
+      </a>` : ''}
+      ${group('White repertoires', all.filter(c => c.color === 'w' && !c.custom && c.kind !== 'trap'))}
+      ${group('Black repertoires', all.filter(c => c.color === 'b' && !c.custom && c.kind !== 'trap'))}
+      ${group('Trap pack <small>spring these on your friends</small>', all.filter(c => c.kind === 'trap'), '', 'traps')}
       ${group('Your courses', all.filter(c => c.custom), `<a class="course add" href="#/create"><span class="plus">+</span><h3>Create a course</h3><p>Paste a PGN or import a Lichess study.</p></a>`)}`;
   }
 
@@ -90,6 +108,12 @@
             <a class="btn primary" href="#/train/${c.id}/learn">Learn${s.total - s.learned ? ` (${s.total - s.learned} new)` : ''}</a>
             <a class="btn ${s.due ? 'primary' : 'ghost'}" href="#/train/${c.id}/practice">Practice${s.due ? ` (${s.due} due)` : ''}</a>
           </div>
+        </div>
+        ${c.vibe ? `<div class="vibe"><span class="vibe-tag">What it says about you</span>${esc(c.vibe)}</div>` : ''}
+        <div class="mode-row">
+          <a class="mode-card" href="#/train/${c.id}/drill"><b>Drill</b><span>Random lines, no help. Best streak: ${OB.store.best(c.id, 'drill')}</span></a>
+          <a class="mode-card" href="#/train/${c.id}/time"><b>Time trial</b><span>60 seconds. Best: ${OB.store.best(c.id, 'time')} points</span></a>
+          <a class="mode-card" href="#/train/${c.id}/puzzles"><b>Puzzles</b><span>Jump in mid-line. Best: ${OB.store.best(c.id, 'puzzles')}/10</span></a>
         </div>
         ${c.errors.length ? `<div class="warn">${c.errors.map(esc).join('<br>')}</div>` : ''}
         <h2 class="section">${c.lines.length} lines</h2>
@@ -255,6 +279,22 @@
     else library();
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + (parts[0] || '')));
   }
+
+  // ---------- style switch: "Board" (meme-poster look) or "Neon" ----------
+  const THEMES = { board: 'Neon', neon: 'Board' };
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    const btn = document.getElementById('theme');
+    btn.textContent = THEMES[t];
+    btn.title = `Switch to the ${THEMES[t]} style`;
+  }
+  document.getElementById('theme').onclick = () => {
+    const s = OB.store.data.settings;
+    s.theme = s.theme === 'neon' ? 'board' : 'neon';
+    OB.store.save();
+    applyTheme(s.theme);
+  };
+  applyTheme(OB.store.data.settings.theme === 'neon' ? 'neon' : 'board');
 
   window.addEventListener('hashchange', route);
   document.getElementById('repo').href = REPO;

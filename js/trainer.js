@@ -1,37 +1,45 @@
-// OpenBook trainer: Learn and Practice modes for one course.
-// Learn walks you through lines you haven't seen (with arrows). Practice tests lines that are due.
+// OpenBook trainer: every game mode for one course.
+//   learn    - new lines, with arrows and notes
+//   practice - spaced repetition (FSRS): lines that are due
+//   drill    - random lines, no help, keep a perfect-line streak going
+//   time     - 60 seconds, score a point per correct move, wrong moves cost 5 seconds
+//   puzzles  - jump into the middle of a line and finish it
 (function (OB) {
   'use strict';
   const { Game } = OB.chess;
   const { lineKey } = OB.pgn;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const sideName = c => (c === 'w' ? 'White' : 'Black');
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const MODES = [
     { id: 'learn', name: 'Learn', tip: 'New lines, shown with arrows and notes' },
     { id: 'practice', name: 'Practice', tip: 'Spaced repetition: lines that are due' },
-    { id: 'drill', name: 'Drill', soon: true },
-    { id: 'time', name: 'Time trial', soon: true },
-    { id: 'puzzles', name: 'Puzzles', soon: true },
+    { id: 'drill', name: 'Drill', tip: 'Random lines, no help. Keep the streak alive' },
+    { id: 'time', name: 'Time trial', tip: '60 seconds. A point per correct move' },
+    { id: 'puzzles', name: 'Puzzles', tip: 'Jump into the middle of a line and finish it' },
     { id: 'arena', name: 'Arena', soon: true },
   ];
+  const TIME_LIMIT = 60;
+  const PUZZLES_PER_ROUND = 10;
 
   function mount(root, courseId, mode, onlyLine) {
     const course = OB.store.course(courseId);
     if (!course) { root.innerHTML = '<p class="empty">Course not found. <a href="#/">Back to the library</a></p>'; return () => {}; }
-    mode = mode === 'practice' ? 'practice' : 'learn';
+    if (!MODES.some(m => m.id === mode && !m.soon)) mode = 'learn';
+    const testing = mode !== 'learn'; // no arrows unless you get stuck
 
     root.innerHTML = `
-      <div class="trainer">
+      <div class="trainer mode-${mode}">
         <div class="t-left">
-          <div class="board-frame"><div id="board"></div></div>
+          <div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div>
           <div class="t-moves" id="moves"></div>
         </div>
         <aside class="t-panel">
           <div class="t-head">
-            <a class="icon-btn" href="#/" aria-label="Back to library">←</a>
+            <a class="icon-btn" href="#/course/${course.id}" aria-label="Back to course">←</a>
             <div>
-              <div class="eyebrow ${course.color}">${sideName(course.color)} repertoire</div>
+              <div class="eyebrow ${course.color}">${course.kind === 'trap' ? 'Trap · you play ' + sideName(course.color) : sideName(course.color) + ' repertoire'}</div>
               <h2>${esc(course.name)}</h2>
             </div>
           </div>
@@ -39,11 +47,12 @@
             ? `<span class="mode soon" title="Coming soon">${m.name}<small>soon</small></span>`
             : `<a class="mode ${m.id === mode ? 'on' : ''}" href="#/train/${course.id}/${m.id}" title="${m.tip}">${m.name}</a>`).join('')}</div>
           <div class="t-progress" id="progress"></div>
+          <div class="hud" id="hud" hidden></div>
           <div class="feed" id="feed" aria-live="polite"></div>
           <div class="t-result" id="result" hidden></div>
           <div class="t-actions">
             <button class="btn ghost" id="hint" title="Hint (H)">Hint</button>
-            <button class="btn ghost" id="restart" title="Restart line (R)">Restart</button>
+            <button class="btn ghost" id="restart" title="Restart (R)">Restart</button>
             <button class="btn ghost" id="flip" title="Flip board (F)">Flip</button>
           </div>
           <details class="lines" id="lines"><summary>All lines</summary><ol></ol></details>
@@ -54,16 +63,23 @@
     const board = new OB.Board($('#board'), { orientation: course.color, onMove: m => userMove(m) });
     let game, line, idx, mistakes, hints, wrongHere, queue, qi, timer, done;
     let feed = [];
+    // session scores for drill / time / puzzles
+    const S = { streak: 0, score: 0, solved: 0, played: 0, clock: null, endsAt: 0, over: false };
+
+    const learnedLines = () => course.lines.filter(l => OB.store.card(course.id, lineKey(l)));
+    const poolLines = () => { const l = learnedLines(); return l.length ? l : course.lines; };
 
     // ---------- queue ----------
     function buildQueue(early) {
       const now = Date.now();
       if (onlyLine) return course.lines.filter(l => lineKey(l) === onlyLine);
       if (mode === 'learn') return course.lines.filter(l => !OB.store.card(course.id, lineKey(l)));
-      const learned = course.lines.filter(l => OB.store.card(course.id, lineKey(l)));
-      const byDue = (a, b) => OB.store.card(course.id, lineKey(a)).due - OB.store.card(course.id, lineKey(b)).due;
-      if (early) return learned.sort(byDue);
-      return learned.filter(l => OB.store.card(course.id, lineKey(l)).due <= now).sort(byDue);
+      if (mode === 'practice') {
+        const byDue = (a, b) => OB.store.card(course.id, lineKey(a)).due - OB.store.card(course.id, lineKey(b)).due;
+        const learned = learnedLines();
+        return (early ? learned : learned.filter(l => OB.store.card(course.id, lineKey(l)).due <= now)).sort(byDue);
+      }
+      return shuffle(poolLines());
     }
 
     function renderProgress() {
@@ -76,13 +92,21 @@
         const k = lineKey(l);
         const card = OB.store.card(course.id, k);
         const status = card ? OB.srs.whenLabel(card) : 'new';
-        return `<li><a href="#/train/${course.id}/learn/${encodeURIComponent(k)}"><span class="ln-moves">${esc(movesText(l))}</span><span class="tag ${card ? (OB.srs.isDue(card) ? 'due' : 'ok') : 'new'}">${status}</span></a></li>`;
+        return `<li><a href="#/train/${course.id}/learn/${encodeURIComponent(k)}"><span class="ln-moves">${esc(OB.pgn.lineText(l))}</span><span class="tag ${card ? (OB.srs.isDue(card) ? 'due' : 'ok') : 'new'}">${status}</span></a></li>`;
       }).join('');
     }
 
-    // "1.e4 e5 2.Nf3 Nc6": numbers on White's moves only (and on a first move by Black)
-    function movesText(l) {
-      return l.map((n, i) => { const lab = OB.pgn.moveLabel(n); return i > 0 && lab.includes('...') ? n.san : lab; }).join(' ');
+    function renderHud() {
+      const hud = $('#hud');
+      if (mode === 'learn' || mode === 'practice') { hud.hidden = true; return; }
+      hud.hidden = false;
+      const best = OB.store.best(course.id, mode);
+      if (mode === 'drill') hud.innerHTML = `<div><b>${S.streak}</b><span>streak</span></div><div><b>${best}</b><span>best</span></div><div><b>${S.played}</b><span>lines</span></div>`;
+      if (mode === 'puzzles') hud.innerHTML = `<div><b>${S.solved}/${S.played}</b><span>solved</span></div><div><b>${Math.min(S.played + (done ? 0 : 1), PUZZLES_PER_ROUND)}/${PUZZLES_PER_ROUND}</b><span>puzzle</span></div><div><b>${best}</b><span>best</span></div>`;
+      if (mode === 'time') {
+        const left = S.endsAt ? Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000)) : TIME_LIMIT;
+        hud.innerHTML = `<div class="${left <= 10 && S.endsAt ? 'hot' : ''}"><b>${left}s</b><span>time</span></div><div><b>${S.score}</b><span>score</span></div><div><b>${best}</b><span>best</span></div>`;
+      }
     }
 
     // ---------- feed of notes ----------
@@ -92,6 +116,14 @@
       $('#feed').innerHTML = feed.map((f, i) => `<div class="note ${f.kind} ${i ? 'old' : ''}"><div class="note-label">${f.label}</div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</div>`).join('');
     }
 
+    function stamp(text, kind) {
+      const s = $('#stamp');
+      s.className = 'stamp';
+      s.textContent = text;
+      void s.offsetWidth; // restart the animation
+      s.className = 'stamp show ' + kind;
+    }
+
     function renderMoves() {
       const played = line.slice(0, idx);
       $('#moves').innerHTML = played.length
@@ -99,13 +131,62 @@
         : '<span class="chip muted">Starting position</span>';
     }
 
-    // ---------- a line ----------
+    // ---------- starting a session ----------
     function start(early) {
       queue = buildQueue(early);
       qi = 0;
+      Object.assign(S, { streak: 0, score: 0, solved: 0, played: 0, endsAt: 0, over: false });
+      clearInterval(S.clock);
       renderProgress();
+      renderHud();
       if (!queue.length) return empty();
+      if (mode === 'time') return countdown();
+      if (testing && mode !== 'practice' && !learnedLines().length) {
+        S.notice = "You haven't learned any lines in this course yet, so this uses all of them. Learn mode first makes it easier.";
+      }
       playLine(queue[0]);
+    }
+
+    function countdown() {
+      board.movable = null;
+      game = new Game(course.root.fen);
+      board.setGame(game);
+      line = []; idx = 0; renderMoves();
+      const r = $('#result');
+      r.hidden = false;
+      r.innerHTML = `<div class="big">Time trial</div><p>${TIME_LIMIT} seconds. Each correct move scores a point. A wrong move costs 5 seconds. Lines come one after another.</p>
+        <button class="btn primary" id="go">Start <kbd>Enter</kbd></button>`;
+      const go = r.querySelector('#go');
+      go.focus();
+      go.onclick = () => {
+        r.hidden = true;
+        S.endsAt = Date.now() + TIME_LIMIT * 1000;
+        S.clock = setInterval(tick, 200);
+        playLine(queue[0]);
+      };
+    }
+
+    function tick() {
+      renderHud();
+      if (Date.now() >= S.endsAt) timeUp();
+    }
+
+    function timeUp() {
+      clearInterval(S.clock);
+      clearTimeout(timer);
+      S.over = true;
+      done = true;
+      board.movable = null;
+      const isBest = OB.store.setBest(course.id, 'time', S.score);
+      renderHud();
+      if (isBest && S.score > 0) { stamp('!!', 'brilliant'); OB.sfx.done(); } else OB.sfx.move();
+      const r = $('#result');
+      r.hidden = false;
+      r.innerHTML = `<div class="big ${isBest && S.score ? 'ok' : 'mid'}">${isBest && S.score ? 'New best!' : "Time's up"}</div>
+        <p>You scored <b>${S.score}</b> point${S.score === 1 ? '' : 's'}. Best: <b>${OB.store.best(course.id, 'time')}</b>.</p>
+        <div class="row-btns"><button class="btn primary" id="again">Play again <kbd>Enter</kbd></button></div>`;
+      r.querySelector('#again').onclick = () => { r.hidden = true; start(false); };
+      r.querySelector('#again').focus();
     }
 
     function empty() {
@@ -118,31 +199,52 @@
       const r = $('#result');
       r.hidden = false;
       if (mode === 'learn') {
-        r.innerHTML = `<div class="big ok">All lines learned</div><p>Every line in this course is in your spaced-repetition queue.</p>
-          <a class="btn primary" href="#/train/${course.id}/practice">Go to Practice</a>`;
+        r.innerHTML = `<div class="big ok">All lines learned</div><p>Every line in this course is in your spaced-repetition queue. Try Drill or a Time trial while you wait.</p>
+          <div class="row-btns"><a class="btn primary" href="#/train/${course.id}/practice">Practice</a><a class="btn ghost" href="#/train/${course.id}/time">Time trial</a></div>`;
       } else if (!s.learned) {
         r.innerHTML = `<div class="big">Nothing to practice yet</div><p>Learn a few lines first. They join your practice queue as you finish them.</p>
           <a class="btn primary" href="#/train/${course.id}/learn">Start learning</a>`;
       } else {
         r.innerHTML = `<div class="big ok">All caught up</div><p>Next review ${OB.srs.whenLabel({ due: s.nextDue })}. Reviewing early is fine, it just counts for less.</p>
-          <button class="btn primary" id="early">Review anyway</button>`;
+          <div class="row-btns"><button class="btn primary" id="early">Review anyway</button><a class="btn ghost" href="#/train/${course.id}/drill">Drill instead</a></div>`;
         r.querySelector('#early').onclick = () => { r.hidden = true; start(true); };
       }
       feed = []; $('#feed').innerHTML = '';
     }
 
+    // ---------- a line ----------
     function playLine(l) {
       line = l; idx = 0; mistakes = 0; hints = 0; wrongHere = 0; done = false;
       game = new Game(course.root.fen);
-      board.setGame(game);
-      board.setArrows([]);
       board.clearMarks();
+      board.setArrows([]);
       $('#result').hidden = true;
       feed = [];
       $('#feed').innerHTML = '';
-      const label = `${mode === 'learn' ? 'Learning' : 'Practice'} · line ${qi + 1} of ${queue.length}`;
-      say(label, mode === 'learn' && qi === 0 && !onlyLine ? course.root.comment : '', 'info');
+      $('#stamp').className = 'stamp';
+      if (S.notice) { say('Heads up', S.notice, 'info'); S.notice = ''; }
+
+      if (mode === 'puzzles') {
+        // jump in: replay the line silently up to one of your moves somewhere in the middle
+        const yours = l.map((n, i) => i).filter(i => i >= 2 && OB.chess.parseFen(i ? l[i - 1].fen : course.root.fen).turn === course.color);
+        const at = yours.length ? yours[Math.floor(Math.random() * yours.length)] : 0;
+        for (let i = 0; i < at; i++) game.move(l[i].san);
+        idx = at;
+        const last = at ? l[at - 1] : null;
+        board.setGame(game, { lastMove: last ? { from: last.from, to: last.to } : null });
+        say(`Puzzle ${S.played + 1} of ${PUZZLES_PER_ROUND}`, last ? `The game went ${OB.pgn.lineText(l.slice(0, at))}. Your move.` : 'Your move.', 'info');
+        renderMoves();
+        renderHud();
+        return step();
+      }
+
+      board.setGame(game);
+      const label = mode === 'learn' ? `Learning · line ${qi + 1} of ${queue.length}`
+        : mode === 'practice' ? `Practice · line ${qi + 1} of ${queue.length}`
+          : mode === 'drill' ? `Drill · line ${S.played + 1}` : '';
+      if (label) say(label, mode === 'learn' && qi === 0 && !onlyLine ? course.root.comment : '', 'info');
       renderMoves();
+      renderHud();
       step();
     }
 
@@ -150,20 +252,22 @@
 
     function step() {
       clearTimeout(timer);
+      if (S.over) return;
       if (idx >= line.length) return finish();
       const node = line[idx];
       if (!yourTurn()) {
         board.movable = null;
+        const delay = mode === 'time' ? 160 : idx === 0 ? 450 : 550;
         timer = setTimeout(() => {
           const m = game.move(node.san);
           idx++;
           (m.captured ? OB.sfx.capture : OB.sfx.move)();
           board.setGame(game, { lastMove: m, animate: m });
           board.setArrows([]);
-          say(`They play ${esc(OB.pgn.moveLabel(node))}`, node.comment);
+          if (mode !== 'time') say(`They play ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '');
           renderMoves();
           step();
-        }, idx === 0 ? 450 : 550);
+        }, delay);
         return;
       }
       wrongHere = 0;
@@ -173,12 +277,12 @@
         say(`Play <b>${esc(node.san)}</b>`, node.comment, 'you');
       } else {
         board.setArrows([]);
-        say('Your move', '', 'you');
+        if (mode !== 'time') say('Your move', '', 'you');
       }
     }
 
     function userMove(m) {
-      if (done) return false;
+      if (done || S.over) return false;
       const node = line[idx];
       if (m.san === node.san) {
         game.move(m.san);
@@ -188,8 +292,12 @@
         board.setGame(game, { lastMove: m, animate: board.dragged ? null : m });
         board.setArrows([]);
         board.mark(m.to, 'good', 600);
-        feed.shift(); // replace the "Your move" / "Play X" prompt
-        say(`✓ ${esc(OB.pgn.moveLabel(node))}`, node.comment, 'good');
+        if (mode === 'time') { S.score++; renderHud(); }
+        else {
+          feed.shift(); // replace the "Your move" / "Play X" prompt
+          say(`✓ ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
+        }
+        if (/#$/.test(node.san)) stamp('#', 'mate');
         renderMoves();
         step();
         return true;
@@ -199,15 +307,24 @@
       if (parent.children.some(c => c.san === m.san)) {
         OB.sfx.wrong();
         board.mark(m.from, 'alt', 700);
-        feed.shift();
+        if (mode !== 'time') feed.shift();
         say('Also in your repertoire', `${m.san} is prepared too, but this line goes another way. Try again.`, 'alt');
         board.setArrows(mode === 'learn' ? [{ from: node.from, to: node.to, kind: 'learn' }] : []);
         return false;
       }
       OB.sfx.wrong();
+      stamp('??', 'blunder');
       wrongHere++;
       if (wrongHere === 1) mistakes++;
       board.mark(m.to, 'bad', 700);
+      if (mode === 'time') {
+        S.endsAt -= 5000;
+        board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
+        feed = [];
+        say(`−5s · ${esc(m.san)}?? The move is ${esc(node.san)}`, '', 'bad');
+        renderHud();
+        return false;
+      }
       feed.shift();
       if (wrongHere >= 2 || mode === 'learn') {
         board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
@@ -215,37 +332,84 @@
       } else {
         say(`${esc(m.san)} isn't in your repertoire`, 'Try again. Press Hint if you are stuck.', 'bad');
       }
+      if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       return false;
     }
 
     function hint() {
-      if (done || !line || idx >= line.length || !yourTurn()) return;
+      if (done || S.over || !line || idx >= line.length || !yourTurn()) return;
       const node = line[idx];
       hints++;
+      if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       if (board.arrows.length) return;
       // first show which piece moves, then (second press) the full arrow
       if (!board.marks[node.from]) board.mark(node.from, 'hint');
       else board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
     }
 
+    function nextInQueue() {
+      qi++;
+      if (qi >= queue.length) { queue = queue.concat(shuffle(poolLines())); }
+      playLine(queue[qi]);
+    }
+
     function finish() {
       done = true;
       board.movable = null;
+      const clean = !mistakes && !hints;
+      if (mode === 'time') {
+        // straight into the next line, no pause
+        timer = setTimeout(nextInQueue, 250);
+        return;
+      }
+      if (clean) stamp('!!', 'brilliant');
+      OB.sfx.done();
+      const r = $('#result');
+      r.hidden = false;
+
+      if (mode === 'drill') {
+        S.played++;
+        if (clean) S.streak++;
+        const isBest = OB.store.setBest(course.id, 'drill', S.streak);
+        renderHud();
+        r.innerHTML = `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? (isBest && S.streak > 1 ? `New best streak: ${S.streak}` : `Streak ${S.streak}`) : 'Streak broken'}</div>
+          <p>${clean ? 'Perfect line. Keep it going.' : `${mistakes} mistake${mistakes === 1 ? '' : 's'}${hints ? ' and a hint' : ''}. Back to zero.`}</p>
+          <div class="row-btns"><button class="btn primary" id="next">Next line <kbd>Enter</kbd></button></div>`;
+        const next = r.querySelector('#next');
+        next.onclick = nextInQueue;
+        next.focus();
+        return;
+      }
+
+      if (mode === 'puzzles') {
+        S.played++;
+        if (clean) S.solved++;
+        const last = S.played >= PUZZLES_PER_ROUND;
+        if (last) OB.store.setBest(course.id, 'puzzles', S.solved);
+        renderHud();
+        r.innerHTML = last
+          ? `<div class="big ${S.solved >= 8 ? 'ok' : 'mid'}">${S.solved}/${PUZZLES_PER_ROUND} solved</div><p>${S.solved === PUZZLES_PER_ROUND ? 'Flawless.' : S.solved >= 8 ? 'Strong round.' : 'The lines you missed are worth a Practice session.'} Best: <b>${OB.store.best(course.id, 'puzzles')}</b>.</p>
+             <div class="row-btns"><button class="btn primary" id="again">New round <kbd>Enter</kbd></button></div>`
+          : `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? 'Solved' : 'Missed'}</div><p>${clean ? 'Clean finish.' : 'You got there in the end. It counts as a miss.'}</p>
+             <div class="row-btns"><button class="btn primary" id="next">Next puzzle <kbd>Enter</kbd></button></div>`;
+        if (last) { const a = r.querySelector('#again'); a.onclick = () => start(false); a.focus(); }
+        else { const n = r.querySelector('#next'); n.onclick = nextInQueue; n.focus(); }
+        return;
+      }
+
+      // learn / practice: update spaced repetition
       const key = lineKey(line);
       const grade = mode === 'learn' ? (mistakes ? OB.srs.HARD : OB.srs.GOOD) : OB.srs.gradeFrom({ mistakes, hints });
       const card = OB.srs.review(OB.store.card(course.id, key), grade);
       OB.store.setCard(course.id, key, card);
-      OB.sfx.done();
       renderProgress();
       const verdict = grade === OB.srs.GOOD ? ['Perfect line', 'ok'] : grade === OB.srs.HARD ? ['Line complete', 'mid'] : ['Needs work', 'bad'];
       const more = qi + 1 < queue.length;
-      const r = $('#result');
-      r.hidden = false;
       r.innerHTML = `
         <div class="big ${verdict[1]}">${verdict[0]}</div>
         <p>${mistakes ? `${mistakes} mistake${mistakes > 1 ? 's' : ''}` : 'No mistakes'}${hints ? `, ${hints} hint${hints > 1 ? 's' : ''}` : ''}. Back for review <b>${OB.srs.whenLabel(card)}</b>.</p>
         <div class="row-btns">
-          ${more ? '<button class="btn primary" id="next">Next line <kbd>Enter</kbd></button>' : `<a class="btn primary" href="#/train/${course.id}/${mode === 'learn' ? 'practice' : 'practice'}">${mode === 'learn' ? 'Practice these' : 'Done'}</a>`}
+          ${more ? '<button class="btn primary" id="next">Next line <kbd>Enter</kbd></button>' : `<a class="btn primary" href="#/train/${course.id}/${mode === 'learn' ? 'practice' : 'drill'}">${mode === 'learn' ? 'Practice these' : 'Drill'}</a>`}
           <button class="btn ghost" id="again">Replay</button>
         </div>`;
       const next = r.querySelector('#next');
@@ -262,21 +426,24 @@
     }
 
     $('#hint').onclick = hint;
-    $('#restart').onclick = () => line && line.length && playLine(line);
+    $('#restart').onclick = () => start(false);
     $('#flip').onclick = () => board.flip();
     const keys = e => {
       if (e.target.closest && e.target.closest('input, textarea')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'h' || e.key === 'H') hint();
       else if (e.key === 'f' || e.key === 'F') board.flip();
-      else if (e.key === 'r' || e.key === 'R') { if (line && line.length) playLine(line); }
-      else if (e.key === 'Enter') { const n = $('#next'); if (n) { e.preventDefault(); n.click(); } }
+      else if (e.key === 'r' || e.key === 'R') start(false);
+      else if (e.key === 'Enter') {
+        const b = $('#result:not([hidden]) .btn.primary');
+        if (b) { e.preventDefault(); b.click(); }
+      }
     };
     document.addEventListener('keydown', keys);
 
     start(false);
-    return () => { clearTimeout(timer); document.removeEventListener('keydown', keys); };
+    return () => { clearTimeout(timer); clearInterval(S.clock); document.removeEventListener('keydown', keys); };
   }
 
-  OB.trainer = { mount };
+  OB.trainer = { mount, MODES };
 })(window.OB = window.OB || {});

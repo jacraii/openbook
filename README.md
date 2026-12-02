@@ -6,13 +6,19 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 ## What it does
 - **Learn**: walk through each line of a course. The trainer plays your opponent's moves, arrows show your move, and a note explains why.
 - **Practice**: spaced repetition (the FSRS algorithm) brings each line back right before you would forget it. Lines you know come back rarely; shaky lines come back soon.
+- **Drill**: random lines with no help. Keep a perfect-line streak alive.
+- **Time trial**: 60 seconds, a point per correct move, and a wrong move costs 5 seconds.
+- **Puzzles**: jump into the middle of a line and finish it. 10 per round.
+- **Trap pack**: 9 famous traps to spring on your friends, from Légal's Mate to the Lasker Trap's knight underpromotion.
+- **Opening of the day**: a daily series through every opening, plus a "what it says about you" line for each.
+- **Two styles**: *Board* (cream and wood, outlined captions, sticker cards) and *Neon* (night city). Switch in the header.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **Starter courses**: Italian Game and London System for White, Caro-Kann and Queen's Gambit Declined for Black.
+- **13 opening courses**: Italian, London, Scotch, Vienna, Ruy Lopez, King's Gambit and English for White; Caro-Kann, Queen's Gambit Declined, Sicilian Dragon, French, Scandinavian and King's Indian for Black.
 - **Backup**: download all your progress as one file and restore it on another device. Download any course as PGN.
 - Works on phone and laptop: click-to-move or drag, keyboard shortcuts (H hint, R restart, F flip, Enter next line).
 
-Coming next (see [PLAN.md](PLAN.md)): Drill, Time trial, Puzzles, a move-by-move course builder, coverage scores and an Arena mode using real games from the Lichess opening explorer, and offline support.
+Coming next (see [PLAN.md](PLAN.md)): a move-by-move course builder, coverage scores and an Arena mode using real games from the Lichess opening explorer, and offline support.
 
 ## Run it
 It's plain HTML, CSS and JavaScript with no build step.
@@ -37,15 +43,17 @@ node tests/pgn.test.js
 | `js/chess.js` | Chess rules: legal moves, check, SAN notation, FEN |
 | `js/pgn.js` | Reads PGN into a move tree (variations, comments, Lichess arrows) and writes it back |
 | `js/srs.js` | FSRS spaced-repetition scheduler |
-| `js/courses.js` | The starter courses, written as PGN |
+| `js/courses.js`, `js/courses-more.js` | The opening courses, written as PGN |
+| `js/traps.js` | The trap pack |
 | `js/board.js` | The board: click/drag moves, arrows, highlights, promotion picker |
-| `js/trainer.js` | Learn and Practice modes |
+| `js/trainer.js` | All game modes: Learn, Practice, Drill, Time trial, Puzzles |
+| `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
 | `js/store.js` | Saving to localStorage, backup, sound effects |
 | `js/app.js` | Pages and routing |
 
 ## Contributing
 Pull requests are welcome. Good first contributions:
-- **Add or improve a course**: courses are plain PGN in `js/courses.js`. Write your own notes (don't paste text from books or other sites), and run `node tests/pgn.test.js` before you open the PR.
+- **Add or improve a course**: courses are plain PGN in `js/courses.js`, `js/courses-more.js` and `js/traps.js`. Write your own notes (don't paste text from books or other sites), and run `node tests/pgn.test.js` before you open the PR.
 - Fix a bug or polish the design. Open an issue first for big changes.
 
 ## Credits

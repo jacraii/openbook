@@ -72,6 +72,14 @@
     streak,
     card(courseId, key) { return cardsOf(courseId)[key]; },
     setCard(courseId, key, card) { cardsOf(courseId)[key] = card; save(); },
+    // best scores per course and mode (drill streak, time trial points, puzzles solved)
+    best(courseId, mode) { return ((data.best || {})[courseId] || {})[mode] || 0; },
+    setBest(courseId, mode, score) {
+      data.best = data.best || {};
+      const b = data.best[courseId] || (data.best[courseId] = {});
+      if (score > (b[mode] || 0)) { b[mode] = score; save(); return true; }
+      return false;
+    },
     logMove() { const t = today(); data.days[t] = (data.days[t] || 0) + 1; save(); },
     saveCourse(c) {
       data.courses[c.id] = { ...c, custom: true };
