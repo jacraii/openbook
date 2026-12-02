@@ -19,11 +19,12 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 - **Known mistakes explained**: play a classic mistake (marked `?` in a course's PGN) and the coach tells you exactly why it's bad.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **49 opening courses and 13 traps: 190 Essentials lines, 301 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
+- **49 opening courses and 13 traps: 210 Essentials lines, 321 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
   - White: Italian, London, Scotch, Scotch Four Knights, Vienna, Ruy Lopez, King's Gambit, Danish Gambit, Halloween Gambit, Two Knights & Fried Liver, King's Indian Attack, Bishop's Opening, English, Queen's Gambit, Colle-Zukertort, Alapin, Smith-Morra, Evans Gambit, Jobava London, Trompowsky, Catalan, Réti.
   - Black: Caro-Kann, Queen's Gambit Declined, Slav, Nimzo-Indian, Sicilian Dragon, Accelerated Dragon, Sicilian Najdorf, French, Philidor, Scandinavian, King's Indian, Dutch, Pirc, Petroff, Alekhine, Grünfeld, Modern Benoni, Tarrasch, QGA, Traxler, 1...e5 for Black.
   - Counter courses: Counter the London, Caro-Kann, Scandinavian, French, Vienna and English.
 - **Backup**: download all your progress as one file and restore it on another device. Download any course as PGN.
+- **Install it like an app**: on your phone, open the site and use Add to Home Screen. Training works offline.
 - Works on phone and laptop: click-to-move or drag, keyboard shortcuts (H hint, R restart, F flip, Enter next line).
 
 Arena and coverage use the [Lichess opening explorer](https://lichess.org/api#tag/Opening-Explorer), which needs a free Lichess account. OpenBook signs in with "Sign in with Lichess" (OAuth with PKCE, no server, no permissions requested), and the token stays in your browser.

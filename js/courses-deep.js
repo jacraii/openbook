@@ -54,6 +54,41 @@
 1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 (3... Qe5+? {Check for nothing: after Be2 the queen gets kicked again by d4 or Nf3. Go to a5 instead.}) *`,
   };
 
+  Object.assign(DEEP, {
+    qgd: `
+1. d4 d5 2. c4 e6 3. Nf3 Nf6 4. Nc3 Be7 5. Bf4 O-O 6. e3 c5 {Same plan by a different move order.} *
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 8. Bd3 Bb7 9. O-O Nbd7 {Classic Tartakower setup: ...c5 next.} *
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. Nf3 O-O 6. e3 h6 7. Bh4 b6 *
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 c6 6. Qc2 Be7 7. e3 Nbd7 8. Bd3 O-O *
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 (4... Nxd5? {White grabs the whole center with e4. Recapture with the pawn.}) *
+1. d4 d5 2. c4 e6 3. g3 Nf6 4. Bg2 Be7 5. Nf3 O-O 6. O-O dxc4 *`,
+
+    kid: `
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. d5 {The Petrosian.} a5 8. Bg5 h6 9. Bh4 Na6 {The knight heads for c5.} *
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. dxe5 {The Exchange.} dxe5 8. Qxd8 Rxd8 9. Bg5 Re8 {Calm endgame. Nothing to fear.} *
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. Be3 Ng4 9. Bg5 f6 10. Bh4 g5 11. Bg3 Nh6 *
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Be2 O-O 6. Bg5 {The Averbakh.} c5 7. d5 e6 *
+1. d4 Nf6 2. c4 g6 3. g3 Bg7 4. Bg2 O-O 5. Nf3 d6 6. O-O Nbd7 *
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 (6... Nxe4? {The e4 pawn is guarded by the c3 knight: you lose a piece for a pawn.}) *`,
+
+    sicilian: `
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 Nc6 8. Qd2 O-O 9. Bc4 Bd7 10. O-O-O Rc8 11. Bb3 Ne5 {The classic Dragon setup: ...Nc4 and ...Rxc3 ideas.} *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 Nc6 8. Qd2 O-O 9. O-O-O d5 {Strike the center right away.} 10. exd5 Nxd5 *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. f4 {The Levenfish.} Nc6 7. Nxc6 bxc6 8. e5 Nd7 *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Bc4 Bg7 7. h3 O-O 8. Bb3 Nc6 *
+1. e4 c5 2. Nc3 Nc6 3. g3 {The Closed Sicilian.} g6 4. Bg2 Bg7 5. d3 d6 *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 (6... Ng4? {Bb5+ and the knight gets kicked with tempo. That's why White plays f3 in this line.}) *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O (7... Ng4?? {f3 covers g4: the knight just gets taken.}) *`,
+
+    scotch: `
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5 5. Nxc6 {Trade first.} Qf6 6. Qd2 dxc6 7. Nc3 *
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5 5. Be3 Bb6 6. Nc3 *
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bb4+ 5. c3 Bc5 6. Be3 *
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Qh4 {The Steinitz: Black hits e4.} 5. Nb5 Bb4+ 6. Bd2 Qxe4+ 7. Be2 Kd8 8. O-O {Black has the pawn but no development and a stuck king.} *
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nge7 5. Bc4 *
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 (4. Qxd4? {Your queen gets kicked by ...Nc6 right away. Take with the knight.}) *`,
+  });
+
   for (const c of OB.starterCourses) {
     if (DEEP[c.id]) c.pgn = c.pgn + '\n\n' + DEEP[c.id].trim();
   }
