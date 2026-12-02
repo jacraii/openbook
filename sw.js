@@ -1,7 +1,7 @@
 // OpenBook service worker: makes the site work offline and installable.
 // Strategy: network first. Online, you always get the newest version (and it's saved for later);
 // offline, the saved copy is used. Only this site's own files are cached (never Lichess).
-const CACHE = 'openbook-v8';
+const CACHE = 'openbook-v9';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/theme-board.css',
