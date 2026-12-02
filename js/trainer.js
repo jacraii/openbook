@@ -27,6 +27,8 @@
     const course = OB.store.course(courseId);
     if (!course) { root.innerHTML = '<p class="empty">Course not found. <a href="#/">Back to the library</a></p>'; return () => {}; }
     if (!MODES.some(m => m.id === mode && !m.soon)) mode = 'learn';
+    const lockInfo = OB.ui.unlock(course, mode);
+    if (lockInfo.locked) { OB.toast(`Learn ${lockInfo.left} more line${lockInfo.left > 1 ? 's' : ''} first.`, 'npc'); mode = 'learn'; }
     const testing = mode !== 'learn'; // no arrows unless you get stuck
 
     const s0 = OB.store.courseStats(course);
@@ -44,7 +46,7 @@
           <div class="hud" id="hud" hidden></div>
         </header>
         <div class="t-left">
-          <div class="board-row"><div class="evalbar ${course.color}" id="evalbar" title="Engine evaluation (Lichess cloud)"><i></i><span>–</span></div><div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div></div>
+          <div class="runbar" id="runbar"><i></i><span class="rb-face"></span></div><div class="material" id="mat-top"></div><div class="board-row"><div class="evalbar ${course.color}" id="evalbar" title="Engine evaluation (Lichess cloud)"><i></i><span>–</span></div><div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div></div><div class="material" id="mat-bot"></div>
           <div class="t-moves" id="moves"></div>
         </div>
         <aside class="t-panel">
@@ -59,9 +61,7 @@
           <button class="btn subtle" id="flip" title="Flip board (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Flip</button>
           </div>
           <div class="t-progress" id="progress"></div>
-          <nav class="modes" aria-label="Modes">
-            ${MODES.map(m => `<a class="mode ${m.id === mode ? 'on' : ''}" href="#/train/${course.id}/${m.id}" title="${m.tip}">${m.name}</a>`).join('')}
-          </nav>
+          <nav class="modes tiles" aria-label="Modes" id="modes">${OB.ui.modeTiles(course, mode)}</nav>
           <details class="lines" id="lines"><summary>All lines</summary><ol></ol></details>
         </aside>
       </div>`;
@@ -71,7 +71,31 @@
     // eval bar: every position shown on the board gets a Lichess cloud evaluation
     let evalSeq = 0;
     const baseSetGame = board.setGame.bind(board);
-    board.setGame = (g, o) => { baseSetGame(g, o); if (g) showEval(g.fen()); };
+    board.setGame = (g, o) => { baseSetGame(g, o); if (g) { showEval(g.fen()); renderMaterial(g); } setHintLabel(false); };
+    const VAL = { P: 1, N: 3, B: 3, R: 5, Q: 9 };
+    function renderMaterial(g) {
+      const b = g.board();
+      const count = { w: { P: 0, N: 0, B: 0, R: 0, Q: 0 }, b: { P: 0, N: 0, B: 0, R: 0, Q: 0 } };
+      for (const p of b) if (p && p[1] !== 'K') count[p[0]][p[1]]++;
+      const start = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
+      const lost = c => Object.keys(start).flatMap(t => Array(Math.max(0, start[t] - count[c][t])).fill(t));
+      const val = c => lost(c).reduce((x, t) => x + VAL[t], 0);
+      const me = course.color, them = me === 'w' ? 'b' : 'w';
+      const row = (taker, victim) => {
+        const pcs = lost(victim);
+        const diff = val(victim) - val(taker);
+        return pcs.map(t => `<span class="pc">${OB.pieceSvg(victim + t)}</span>`).join('') + (diff > 0 ? `<em>+${diff}</em>` : '');
+      };
+      const top = $('#mat-top'), bot = $('#mat-bot');
+      if (top) top.innerHTML = row(them, me);   // what they've taken from you
+      if (bot) bot.innerHTML = row(me, them);   // what you've taken from them
+    }
+    function setHintLabel(solve) {
+      const h = $('#hint');
+      if (!h) return;
+      h.dataset.solve = solve ? '1' : '';
+      h.innerHTML = solve ? OB.ui.UI_ICON.check + 'Solve' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint';
+    }
     function showEval(fen) {
       const my = ++evalSeq;
       OB.eval.get(fen).then(v => {
@@ -126,6 +150,8 @@
     }
 
     function renderProgress() {
+      const mt = $('#modes');
+      if (mt) { mt.innerHTML = OB.ui.modeTiles(course, mode); OB.ui.bindLocked(mt); }
       const s = OB.store.courseStats(course);
       const pct = s.total ? Math.round(s.learned / s.total * 100) : 0;
       $('#progress').innerHTML = `
@@ -159,9 +185,12 @@
     function say(label, text, kind = '') {
       feed.push({ label, text, kind });
       feed = feed.slice(-3);
+      renderFeed();
+      $('#sr').textContent = (label.replace(/<[^>]+>/g, '') + '. ' + (text || '')).trim();
+    }
+    function renderFeed() {
       const n = feed.length;
       $('#feed').innerHTML = feed.map((f, i) => `<div class="note ${f.kind} ${i < n - 1 ? 'old' : ''}"><div class="note-label">${f.label}</div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</div>`).join('');
-      $('#sr').textContent = (label.replace(/<[^>]+>/g, '') + '. ' + (text || '')).trim();
     }
     // replace the newest bubble (e.g. "Your move." becomes "Book move.")
     function unsay() { feed.pop(); }
@@ -175,7 +204,8 @@
       }
       const s = $('#stamp');
       s.className = 'stamp';
-      s.innerHTML = OB.face({ brilliant: 'shades', blunder: 'cry', mate: 'chad' }[kind] || 'calm');
+      if (OB.ui.settings().memes === 'chill') return;
+      s.innerHTML = OB.face({ brilliant: 'shades', blunder: 'cry', mate: 'chad', perfect: 'chad' }[kind] || 'calm');
       void s.offsetWidth; // restart the animation
       s.className = `stamp show ${kind} ${side}`;
       if (kind === 'blunder') {
@@ -186,6 +216,7 @@
 
     // a big meme caption over the board for the big moments
     function caption(html, kind = '') {
+      if (OB.ui.settings().memes === 'chill') return;
       const frame = $('.board-frame');
       const old = frame.querySelector('.cap-over');
       if (old) old.remove();
@@ -196,7 +227,15 @@
       setTimeout(() => c.remove(), 1500);
     }
 
+    function renderRunbar() {
+      const rb = $('#runbar');
+      if (!rb) return;
+      const p = line && line.length ? Math.round(idx / line.length * 100) : 0;
+      rb.style.setProperty('--p', p);
+      rb.querySelector('.rb-face').innerHTML = OB.face(p >= 100 ? 'shades' : 'calm');
+    }
     function renderMoves() {
+      renderRunbar();
       const played = line.slice(0, idx);
       $('#moves').innerHTML = played.map((n, i) => `<span class="chip ${i === idx - 1 ? 'cur' : ''}">${esc(OB.pgn.moveLabel(n))}</span>`).join('');
     }
@@ -486,6 +525,7 @@
           (m.captured ? OB.sfx.capture : OB.sfx.move)();
           board.setGame(game, { lastMove: m, animate: m });
           board.setArrows([]);
+          if (node.mark && !document.documentElement.classList.contains('no-badges')) board.badge(m.to, node.mark, 'dub');
           if (mode !== 'time') say(`They play ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'opp');
           renderMoves();
           step();
@@ -497,7 +537,8 @@
       if (mode === 'learn') {
         // like a real course: you get the idea, not the move. Hints only if you ask or miss.
         board.setArrows([]);
-        say('Your move.', 'Find the book move. Stuck? Hit Hint.', 'you');
+        if (OB.ui.settings().nameMove) say(`Play <b>${esc(node.san)}</b>.`, '', 'you');
+        else say('Your move.', 'Find the book move. Stuck? Hit Hint.', 'you');
       } else {
         board.setArrows([]);
         if (mode !== 'time') say('Your move.', '', 'you');
@@ -517,6 +558,8 @@
         board.setGame(game, { lastMove: m, animate: board.dragged ? null : m });
         board.setArrows([]);
         board.mark(m.to, 'good', 600);
+        if (!document.documentElement.classList.contains('no-badges')) board.badge(m.to, '✓', 'ok');
+        if (OB.ui.settings().memes === 'unhinged' && Math.random() < 0.35) caption(['Book <em>move.</em>', 'Built <em>different.</em>', 'Theory <em>enjoyer.</em>', 'Ez <em>clap.</em>'][Math.floor(Math.random() * 4)]);
         if (mode === 'time') { S.score++; renderHud(); }
         else {
           unsay(); // replace the "Your move" / "Play X" prompt
@@ -579,7 +622,29 @@
         say(`${esc(m.san)}? Not the book move.`, 'Try again. Hint is there if you need it.', 'bad');
       }
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); setMood('rage'); }
+      explainWrong(m, node);
       return false;
+    }
+
+    // after a wrong move: compare the engine's view of your move with the book move's
+    function explainWrong(m, node) {
+      const before = game.fen();
+      const gw = new Game(before), gb = new Game(before);
+      if (!gw.move(m.san) || !gb.move(node.san)) return;
+      const label = esc(m.san);
+      Promise.all([OB.eval.get(gw.fen()), OB.eval.get(gb.fen())]).then(([vw, vb]) => {
+        const last = feed[feed.length - 1];
+        if (!last || !last.label.startsWith(label) || game.fen() !== before) return;
+        const pw = OB.eval.pawnsFor(vw, course.color), pb = OB.eval.pawnsFor(vb, course.color);
+        if (pw == null || pb == null) return;
+        const loss = pb - pw;
+        const msg = loss < 0.5 ? `Engine says ${m.san} is playable too. It's just not this course's move.`
+          : loss < 1.5 ? `Engine says ${m.san} is an inaccuracy: it gives away about ${loss.toFixed(1)} pawns.`
+            : pw <= -50 ? `Engine says ${m.san} gets you mated. Big no.`
+              : `Engine says ${m.san} is a real mistake: about ${Math.min(loss, 20).toFixed(1)} pawns worse.`;
+        last.text = msg + ' ' + (last.text || '');
+        renderFeed();
+      });
     }
 
     function hint() {
@@ -594,10 +659,30 @@
       hints++;
       inARow = 0; setMood('sweat');
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
-      if (board.arrows.length) return;
-      // first show which piece moves, then (second press) the full arrow
-      if (board.marks[node.from] !== 'hint') board.mark(node.from, 'hint');
-      else board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
+      // first press shows which piece moves; the button turns into Solve, which plays the move
+      if ($('#hint').dataset.solve) {
+        const mv = game.moves().find(x => x.san === node.san);
+        if (mv) { board.dragged = false; userMove(mv); }
+        return;
+      }
+      board.mark(node.from, 'hint');
+      setHintLabel(true);
+    }
+
+    // LEARNED! / PERFECTED! / LOCKED IN! with a star burst over the board
+    function celebrate(word, gold) {
+      const frame = $('.board-frame');
+      if (!frame) return;
+      const old = frame.querySelector('.cel');
+      if (old) old.remove();
+      const pts = Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 37 : 48, a = i * Math.PI / 12; return (50 + r * Math.cos(a)).toFixed(1) + ',' + (50 + r * Math.sin(a)).toFixed(1); }).join(' ');
+      const lines = gold ? ['Book moves only.', 'They never stood a chance.', 'Zero hints. Clean.'] : ['Line locked in.', 'One more for the brain.', 'Theory acquired.'];
+      const c = document.createElement('div');
+      c.className = 'cel ' + (gold ? 'gold' : '');
+      c.innerHTML = `<svg class="burst" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}"/></svg><b>${word}</b><small>${lines[Math.floor(Math.random() * lines.length)]}</small>`;
+      frame.appendChild(c);
+      setTimeout(() => c.classList.add('out'), 1600);
+      setTimeout(() => c.remove(), 1900);
     }
 
     function nextInQueue() {
@@ -615,7 +700,12 @@
         timer = setTimeout(nextInQueue, 250);
         return;
       }
-      if (clean) {
+      const word = mode === 'learn' ? (clean ? 'Perfected!' : 'Learned!') : mode === 'practice' ? (clean ? 'Perfected!' : 'Locked in!') : null;
+      if (word && !/#$/.test(line[line.length - 1].san)) {
+        celebrate(word, clean);
+        stamp(clean ? '!!' : '✓', clean ? 'perfect' : 'brilliant', line[line.length - 1].to);
+        if (clean) OB.sfx.brilliant();
+      } else if (clean) {
         stamp('!!', 'brilliant', line.length ? line[line.length - 1].to : -1);
         if (!/#$/.test(line[line.length - 1].san)) caption(course.kind === 'trap' ? 'They fell <em>for it.</em>' : 'Book <em>move.</em>');
         OB.sfx.brilliant();

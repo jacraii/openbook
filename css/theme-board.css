@@ -1,15 +1,15 @@
 /* OpenBook light theme ("Day"): cream and wood. Same layout as Night, different colors.
    Turned on by <html data-theme="board">. */
 [data-theme="board"] {
-  --bg: #f4ead3;
-  --s1: #fffaf0;
-  --s2: #f1e4c8;
-  --s3: #e6d5b2;
-  --line: #e0cfae;
+  --bg: #f6f1e7;
+  --s1: #ffffff;
+  --s2: #efe8da;
+  --s3: #e3d9c6;
+  --line: #ddd2bd;
   --line-2: #cdb68c;
-  --text: #1d140b;
-  --text-2: #4a3a28;
-  --muted: #76644c;
+  --text: #1a1712;
+  --text-2: #3f382c;
+  --muted: #7a705f;
   --link: #2f6fbd;
   --you: #b88a00;
   color-scheme: light;
@@ -32,3 +32,5 @@
 [data-theme="board"] .hero-board .mini,
 [data-theme="board"] .board-frame { box-shadow: 0 10px 30px rgba(60, 40, 10, .25); }
 [data-theme="board"] .cap em { color: #ffd23f; }
+
+[data-theme="board"] .feed .note:last-child { border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }

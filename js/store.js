@@ -35,7 +35,13 @@
     for (const [id, v] of Object.entries(obj(inc.depth))) if (ID.test(id)) { out.depth = out.depth || {}; out.depth[id] = v === 'full' ? 'full' : 'essentials'; }
     for (const [d, v] of Object.entries(obj(inc.days))) if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.days[d] = num(v);
     const st = obj(inc.settings);
-    out.settings = { sound: st.sound !== false, theme: st.theme === 'board' ? 'board' : 'night' };
+    const pick = (v, list, d) => (list.includes(v) ? v : d);
+    out.settings = {
+      sound: st.sound !== false, theme: st.theme === 'board' ? 'board' : 'night',
+      board: pick(st.board, ['wood', 'green', 'blue', 'grape'], 'wood'), coach: pick(st.coach, ['m', 'l', 'xl'], 'm'),
+      memes: pick(st.memes, ['chill', 'normal', 'unhinged'], 'normal'), nameMove: st.nameMove === true,
+      evalBar: st.evalBar !== false, badges: st.badges !== false, shake: st.shake !== false,
+    };
     return out;
   }
 

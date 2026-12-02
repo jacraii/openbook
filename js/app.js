@@ -22,6 +22,7 @@
     const t = document.createElement('div');
     t.className = 'toast ' + kind;
     t.textContent = text;
+    if (kind === 'npc') t.insertAdjacentHTML('afterbegin', OB.face('npc'));
     document.body.appendChild(t);
     setTimeout(() => t.classList.add('out'), 2200);
     setTimeout(() => t.remove(), 2700);
@@ -42,9 +43,9 @@
     const p = Math.min(100, Math.round(today / DAILY_GOAL * 100));
     const tier = streak >= 30 ? 'legend' : streak >= 7 ? 'hot' : streak >= 3 ? 'warm' : '';
     document.getElementById('chips').innerHTML = `
-      ${streak ? `<span class="chip-stat streak ${tier}" title="${streak}-day streak · today ${today}/${DAILY_GOAL} moves" style="--p:${p}">
-        <span class="ring">${FLAME}</span>${streak} day${streak > 1 ? 's' : ''}
-      </span>` : ''}
+      ${`<button type="button" class="chip-stat streak ${streak ? 'on' : ''} ${tier}" id="streak-chip" title="${streak}-day streak · today ${today}/${DAILY_GOAL} moves" style="--p:${p}">
+        <span class="ring">${FLAME}</span>${streak} ${streak === 1 ? 'day' : 'days'}
+      </button>`}
       ${due ? `<a class="chip-stat due" href="#/train/${first.id}/practice" title="Lines ready to review">${due} due</a>` : ''}`;
   }
 
@@ -203,14 +204,7 @@
               <button type="button" class="depth-opt ${c.depth === 'full' ? 'on' : ''}" data-d="full"><b>Full mastery</b><span>${c.allLines.length} lines · every sideline</span></button>
             </div>` : ''}
             <div class="row-btns">${primary}</div>
-            <div class="mode-grid">
-              <a class="mode-tile" href="#/train/${c.id}/learn"><b>Learn</b><span>${newCount ? newCount + ' new' : 'all learned'}</span></a>
-              <a class="mode-tile ${s.due ? 'hot' : ''}" href="#/train/${c.id}/practice"><b>Practice</b><span>${s.due ? s.due + ' due' : 'nothing due'}</span></a>
-              <a class="mode-tile" href="#/train/${c.id}/drill"><b>Drill</b><span>best streak ${OB.store.best(c.id, 'drill')}</span></a>
-              <a class="mode-tile" href="#/train/${c.id}/time"><b>Time trial</b><span>best ${OB.store.best(c.id, 'time')}</span></a>
-              <a class="mode-tile" href="#/train/${c.id}/puzzles"><b>Puzzles</b><span>best ${OB.store.best(c.id, 'puzzles')}/10</span></a>
-              <a class="mode-tile" href="#/train/${c.id}/arena"><b>Arena</b><span>rated ${arena}</span></a>
-            </div>
+            <div class="modes tiles">${OB.ui.modeTiles(c, null)}</div>
           </div>
         </div>
         ${c.errors.length ? `<div class="warn">${c.errors.map(esc).join('<br>')}</div>` : ''}
@@ -239,6 +233,7 @@
           ${c.custom ? '<button class="btn danger" id="del">Delete course</button>' : ''}
         </div>
       </div>`;
+    OB.ui.bindLocked(view);
     view.querySelectorAll('.depth-opt').forEach(b => {
       b.onclick = () => { OB.store.setDepth(c.id, b.dataset.d); coursePage(id); };
     });
@@ -442,6 +437,8 @@
     else if (parts[0] === 'data') dataPage();
     else home();
     renderChips();
+    const sc = document.getElementById('streak-chip');
+    if (sc) sc.onclick = () => OB.ui.toggleStreak(sc);
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + (parts[0] || '')));
   }
   OB.route = route;
@@ -466,6 +463,9 @@
 
   window.addEventListener('hashchange', route);
   document.getElementById('repo').href = REPO;
+  const gear = document.getElementById('settings-btn');
+  gear.innerHTML = OB.ui.UI_ICON.gear;
+  gear.onclick = () => OB.ui.openSettings();
   // coming back from "Sign in with Lichess"? Finish that first, then draw the page the user was on.
   OB.lichess.finishLogin()
     .then(r => { if (r) toast(r.message, r.ok ? '' : 'bad'); })
