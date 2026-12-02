@@ -1,11 +1,12 @@
-// OpenBook app: hash router and the pages (library, course, create/edit, backup).
+// OpenBook app: hash router and the pages (home/openings, course, create/edit, data).
 (function (OB) {
   'use strict';
   const view = document.getElementById('view');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const sideName = c => (c === 'w' ? 'White' : 'Black');
   const REPO = 'https://github.com/jacraii/openbook';
   let cleanup = () => {};
+  let filter = 'all';
+  let search = '';
 
   function download(name, text, type = 'text/plain') {
     const a = document.createElement('a');
@@ -27,123 +28,186 @@
   }
   OB.toast = toast;
 
-  // ---------- library ----------
+  const disc = c => `<span class="disc ${c}" title="You play ${c === 'w' ? 'White' : 'Black'}"></span>`;
+  const lvlPill = c => (c.level === 'Trap' ? '<span class="lvl trap">Trap</span>' : c.level === 'Spicy' ? '<span class="lvl spicy">Spicy</span>' : '') + (c.custom ? '<span class="lvl mine">Yours</span>' : '');
+
+  // ---------- header chips: streak and due ----------
+  function renderChips() {
+    let due = 0, first = null;
+    for (const c of OB.store.allCourses()) { const s = OB.store.courseStats(c); if (s.due && !first) first = c; due += s.due; }
+    const streak = OB.store.streak();
+    document.getElementById('chips').innerHTML = `
+      <span class="chip-stat streak ${streak ? 'on' : ''}" title="Days in a row you've trained">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z"/></svg>${streak}
+      </span>
+      ${due ? `<a class="chip-stat due" href="#/train/${first.id}/practice" title="Lines ready to review">${due} due</a>` : ''}`;
+  }
+
+  // ---------- home / openings ----------
   function card(c) {
     const s = OB.store.courseStats(c);
     const pct = s.total ? Math.round(s.learned / s.total * 100) : 0;
-    const action = s.due
-      ? `<a class="btn primary sm" href="#/train/${c.id}/practice">Practice <b class="pill">${s.due}</b></a>`
-      : s.learned < s.total
-        ? `<a class="btn primary sm" href="#/train/${c.id}/learn">${s.learned ? 'Keep learning' : 'Start'}</a>`
-        : `<a class="btn ghost sm" href="#/train/${c.id}/practice">Review</a>`;
+    const sc = OB.showcase(c);
+    const link = s.due ? ['practice', `Review ${s.due} →`] : s.learned < s.total ? ['learn', s.learned ? 'Keep going →' : 'Play line 1 →'] : ['drill', 'Drill it →'];
     return `
-      <article class="course ${c.color}">
-        <a class="course-link" href="#/course/${c.id}" aria-label="${esc(c.name)} details"></a>
-        <div class="course-top"><span class="side ${c.color}">${sideName(c.color)}</span>${c.level ? `<span class="lvl ${c.level === 'Trap' ? 'trap' : c.level === 'Spicy' ? 'spicy' : ''}">${esc(c.level)}</span>` : ''}${c.custom ? '<span class="lvl mine">Yours</span>' : ''}</div>
-        <h3>${esc(c.name)}</h3>
-        <p>${esc(c.blurb || '')}</p>
-        <div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="course-foot"><span>${s.learned}/${s.total} lines</span>${action}</div>
+      <article class="course">
+        <a class="course-link" href="#/course/${c.id}" aria-label="${esc(c.name)}"></a>
+        ${OB.miniBoard(sc.fen, c.color, sc.last)}
+        <div class="course-body">
+          <h3>${disc(c.color)}${esc(c.name)}${lvlPill(c)}</h3>
+          <p>${esc(c.blurb || '')}</p>
+          <div class="course-foot">
+            <div class="bar"><i style="width:${pct}%"></i></div>
+            <span class="num">${s.learned}/${s.total}</span>
+          </div>
+          <a class="go" href="#/train/${c.id}/${link[0]}">${link[1]}</a>
+        </div>
       </article>`;
   }
 
-  // "Opening of the day": a daily series that walks through every opening, one per day.
+  // Today's opening: one opening per day, the whole catalog in turn.
   const SERIES_START = new Date(2026, 11, 1);
   function openingOfTheDay(all) {
     const openings = all.filter(c => !c.custom && c.kind !== 'trap');
     const day = Math.max(0, Math.floor((Date.now() - SERIES_START) / 86400000));
-    return { c: openings[day % openings.length], n: day + 1 };
+    return openings[day % openings.length];
   }
 
-  function library() {
+  function listCourses() {
     const all = OB.store.allCourses();
-    let due = 0, learned = 0;
-    for (const c of all) { const s = OB.store.courseStats(c); due += s.due; learned += s.learned; }
-    const streak = OB.store.streak();
-    const group = (title, list, extra = '', cls = '') => (list.length || extra) ? `<h2 class="section">${title}</h2><div class="grid ${cls}">${list.map(card).join('')}${extra}</div>` : '';
-    const otd = openingOfTheDay(all);
+    const q = search.trim().toLowerCase();
+    return all.filter(c => {
+      if (filter === 'w' && (c.color !== 'w' || c.kind === 'trap')) return false;
+      if (filter === 'b' && (c.color !== 'b' || c.kind === 'trap')) return false;
+      if (filter === 'trap' && c.kind !== 'trap') return false;
+      if (filter === 'mine' && !c.custom) return false;
+      if (q && !(c.name + ' ' + (c.blurb || '')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function renderGrid() {
+    const list = listCourses();
+    const add = (filter === 'all' || filter === 'mine') && !search.trim()
+      ? `<a class="course add" href="#/create"><span class="plus">+</span><div class="course-body"><h3>Make your own</h3><p>${filter === 'mine' && !list.length ? 'No custom courses yet. Build one on the board or paste a PGN.' : 'Build a course on the board, paste a PGN or import a Lichess study.'}</p></div></a>`
+      : '';
+    view.querySelector('#grid').innerHTML = list.map(card).join('') + add || '<p class="empty">Nothing matches that. Try another word.</p>';
+  }
+
+  function home() {
+    const all = OB.store.allCourses();
+    const today = openingOfTheDay(all);
+    let cont = null;
+    for (const c of all) { const s = OB.store.courseStats(c); if (s.due) { cont = { c, due: s.due }; break; } }
+    if (!cont) for (const c of all) { const s = OB.store.courseStats(c); if (s.learned && s.learned < s.total) { cont = { c, due: 0 }; break; } }
+    const sc = today ? OB.showcase(today) : null;
     view.innerHTML = `
-      <section class="hero">
-        <div class="hero-text">
-          <div class="eyebrow">Free · open source · no account</div>
-          <h1>Know your openings <span class="glow">cold.</span></h1>
-          <p>Play every move yourself. The trainer answers as your opponent, explains each position, and brings lines back right before you'd forget them.</p>
+      <section class="home-hero">
+        <div class="hero-left">
+          <h1 class="cap">Stop losing by <em>move 8.</em></h1>
+          <p class="lead">Pick an opening, play the moves yourself, and get quizzed until it's muscle memory. Free, no account.</p>
+          <div class="row-btns">
+            ${cont
+              ? `<a class="btn primary" href="#/train/${cont.c.id}/${cont.due ? 'practice' : 'learn'}">Keep going: ${esc(cont.c.name)}${cont.due ? ` (${cont.due} due)` : ''}</a>`
+              : '<a class="btn primary" href="#openings">Pick an opening</a>'}
+          </div>
         </div>
-        <div class="stats">
-          <div class="stat ${due ? 'hot' : ''}"><b>${due}</b><span>due now</span></div>
-          <div class="stat"><b>${learned}</b><span>lines learned</span></div>
-          <div class="stat"><b>${streak}</b><span>day streak</span></div>
+        ${today ? `
+        <a class="today" href="#/course/${today.id}">
+          <div class="today-top"><span class="today-tag">Today's opening</span><b>${esc(today.name)}</b></div>
+          <div class="today-board">${OB.miniBoard(sc.fen, today.color, sc.last)}</div>
+          <div class="today-face">${OB.face('smug')}</div>
+          <p class="today-vibe">${esc(today.vibe || today.blurb || '')}</p>
+          <span class="go">Learn it in 5 min →</span>
+        </a>` : ''}
+      </section>
+      <section class="openings" id="openings">
+        <div class="filters" role="tablist" aria-label="Filter openings">
+          ${[['all', 'All'], ['w', 'Play as White'], ['b', 'Play as Black'], ['trap', 'Traps'], ['mine', 'Mine']].map(([k, n]) =>
+            `<button type="button" class="fchip ${filter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('')}
+          <input class="search" id="search" type="search" placeholder="Search openings" value="${esc(search)}" aria-label="Search openings">
         </div>
-      </section>
-      <section class="meme" aria-label="Before and after">
-        <figure>${OB.face('cry')}<figcaption>Me playing random moves by move 5</figcaption></figure>
-        <span class="meme-arrow" aria-hidden="true">→</span>
-        <figure>${OB.face('shades')}<figcaption>Me after 10 minutes of OpenBook a day</figcaption></figure>
-      </section>
-      ${otd.c ? `
-      <a class="otd ${otd.c.color}" href="#/course/${otd.c.id}">
-        <div class="otd-tag">Day ${otd.n} · opening of the day</div>
-        <div class="otd-name">${esc(otd.c.name)}</div>
-        <p class="otd-vibe">${esc(otd.c.vibe || otd.c.blurb || '')}</p>
-        <span class="btn primary sm">Learn it today</span>
-        <span class="badge-bang" aria-hidden="true">!!</span>
-      </a>` : ''}
-      ${group('White repertoires', all.filter(c => c.color === 'w' && !c.custom && c.kind !== 'trap'))}
-      ${group('Black repertoires', all.filter(c => c.color === 'b' && !c.custom && c.kind !== 'trap'))}
-      ${group('Trap pack <small>spring these on your friends</small>', all.filter(c => c.kind === 'trap'), '', 'traps')}
-      ${group('Your courses', all.filter(c => c.custom), `<a class="course add" href="#/create"><span class="plus">+</span><h3>Create a course</h3><p>Paste a PGN or import a Lichess study.</p></a>`)}`;
+        <div class="grid" id="grid"></div>
+      </section>`;
+    renderGrid();
+    view.querySelectorAll('.fchip').forEach(b => {
+      b.onclick = () => { filter = b.dataset.f; view.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x === b)); renderGrid(); };
+    });
+    view.querySelector('#search').oninput = e => { search = e.target.value; renderGrid(); };
+    const pick = view.querySelector('a[href="#openings"]');
+    if (pick) pick.onclick = e => { e.preventDefault(); view.querySelector('#openings').scrollIntoView({ behavior: 'smooth' }); };
   }
 
   // ---------- course page ----------
   function coursePage(id) {
     const c = OB.store.course(id);
-    if (!c) { view.innerHTML = '<p class="empty">Course not found. <a href="#/">Back</a></p>'; return; }
+    if (!c) { view.innerHTML = `<div class="empty">${OB.face('sweat')}<p>This opening got lost in theory.</p><a class="btn primary" href="#/">Back to openings</a></div>`; return; }
     const s = OB.store.courseStats(c);
-    const text = l => l.map((n, i) => { const lab = OB.pgn.moveLabel(n); return i > 0 && lab.includes('...') ? n.san : lab; }).join(' ');
+    const sc = OB.showcase(c);
+    const hasDepth = c.essentialsCount < c.allLines.length;
+    const newCount = s.total - s.learned;
+    const primary = s.due
+      ? `<a class="btn primary wide" href="#/train/${c.id}/practice">Review ${s.due} due line${s.due > 1 ? 's' : ''}</a>`
+      : newCount ? `<a class="btn primary wide" href="#/train/${c.id}/learn">${s.learned ? 'Keep learning' : 'Start learning'}</a>`
+        : `<a class="btn primary wide" href="#/train/${c.id}/drill">Drill it</a>`;
+    const arena = ((OB.store.data.arena || {})[c.id]) || 1000;
     view.innerHTML = `
-      <div class="page">
-        <a class="back" href="#/">← Library</a>
-        <div class="course-hero ${c.color}">
-          <div>
-            <div class="eyebrow ${c.color}">${sideName(c.color)} repertoire${c.level ? ' · ' + esc(c.level) : ''}</div>
-            <h1>${esc(c.name)}</h1>
-            <p>${esc(c.root.comment || c.blurb || '')}</p>
+      <div class="page wide">
+        <a class="back" href="#/">← Openings</a>
+        <div class="course-hero">
+          <div class="hero-board">${OB.miniBoard(sc.fen, c.color, sc.last)}</div>
+          <div class="hero-info">
+            <h1 class="cap">${esc(c.name)}</h1>
+            <div class="meta">${disc(c.color)} You play ${c.color === 'w' ? 'White' : 'Black'}${lvlPill(c)}</div>
+            <div class="coach">
+              <div class="coach-face">${OB.face('calm')}</div>
+              <div class="bubble"><p>${esc(c.root.comment || c.blurb || '')}</p>${c.vibe ? `<p class="vibe">${esc(c.vibe)}</p>` : ''}</div>
+            </div>
+            ${hasDepth ? `
+            <div class="depth" role="radiogroup" aria-label="How deep do you want to go?">
+              <button type="button" class="depth-opt ${c.depth === 'essentials' ? 'on' : ''}" data-d="essentials"><b>Essentials</b><span>${c.essentialsCount} lines · most players start here</span></button>
+              <button type="button" class="depth-opt ${c.depth === 'full' ? 'on' : ''}" data-d="full"><b>Full mastery</b><span>${c.allLines.length} lines · every sideline</span></button>
+            </div>` : ''}
+            <div class="row-btns">${primary}</div>
+            <div class="mode-grid">
+              <a class="mode-tile" href="#/train/${c.id}/learn"><b>Learn</b><span>${newCount ? newCount + ' new' : 'all learned'}</span></a>
+              <a class="mode-tile ${s.due ? 'hot' : ''}" href="#/train/${c.id}/practice"><b>Practice</b><span>${s.due ? s.due + ' due' : 'nothing due'}</span></a>
+              <a class="mode-tile" href="#/train/${c.id}/drill"><b>Drill</b><span>best streak ${OB.store.best(c.id, 'drill')}</span></a>
+              <a class="mode-tile" href="#/train/${c.id}/time"><b>Time trial</b><span>best ${OB.store.best(c.id, 'time')}</span></a>
+              <a class="mode-tile" href="#/train/${c.id}/puzzles"><b>Puzzles</b><span>best ${OB.store.best(c.id, 'puzzles')}/10</span></a>
+              <a class="mode-tile" href="#/train/${c.id}/arena"><b>Arena</b><span>rated ${arena}</span></a>
+            </div>
           </div>
-          <div class="row-btns">
-            <a class="btn primary" href="#/train/${c.id}/learn">Learn${s.total - s.learned ? ` (${s.total - s.learned} new)` : ''}</a>
-            <a class="btn ${s.due ? 'primary' : 'ghost'}" href="#/train/${c.id}/practice">Practice${s.due ? ` (${s.due} due)` : ''}</a>
-          </div>
-        </div>
-        ${c.vibe ? `<div class="vibe"><span class="vibe-tag">What it says about you</span>${esc(c.vibe)}</div>` : ''}
-        <div class="mode-row">
-          <a class="mode-card" href="#/train/${c.id}/drill"><b>Drill</b><span>Random lines, no help. Best streak: ${OB.store.best(c.id, 'drill')}</span></a>
-          <a class="mode-card" href="#/train/${c.id}/time"><b>Time trial</b><span>60 seconds. Best: ${OB.store.best(c.id, 'time')} points</span></a>
-          <a class="mode-card" href="#/train/${c.id}/puzzles"><b>Puzzles</b><span>Jump in mid-line. Best: ${OB.store.best(c.id, 'puzzles')}/10</span></a>
-          <a class="mode-card" href="#/train/${c.id}/arena"><b>Arena</b><span>Real Lichess players' moves. Rating: ${((OB.store.data.arena || {})[c.id]) || 1000}</span></a>
-        </div>
-        <div class="panel coverage" id="coverage">
-          <h3>Coverage</h3>
-          <p>How often a real opponent stays inside this course until your preparation runs out, and which of their moves you haven't prepared for. Uses the Lichess games database at the rating you pick.</p>
-          <div class="row-btns">
-            <label class="rating-pick">Opponent rating <select id="cov-rating">${[1000, 1200, 1400, 1600, 1800, 2000, 2200].map(r => `<option ${r === 1400 ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
-            <button class="btn ghost" id="cov-run">${OB.lichess.token() ? 'Check coverage' : 'Connect Lichess to check'}</button>
-          </div>
-          <div id="cov-out"></div>
         </div>
         ${c.errors.length ? `<div class="warn">${c.errors.map(esc).join('<br>')}</div>` : ''}
-        <h2 class="section">${c.lines.length} lines</h2>
-        <ol class="line-list">${c.lines.map(l => {
-          const k = OB.pgn.lineKey(l);
-          const cardData = OB.store.card(c.id, k);
-          return `<li><a href="#/train/${c.id}/learn/${encodeURIComponent(k)}"><span class="ln-moves">${esc(text(l))}</span><span class="tag ${cardData ? (OB.srs.isDue(cardData) ? 'due' : 'ok') : 'new'}">${cardData ? OB.srs.whenLabel(cardData) : 'new'}</span></a></li>`;
-        }).join('')}</ol>
+        <details class="fold">
+          <summary>All ${c.lines.length} lines<span>${s.learned} learned</span></summary>
+          <ol class="line-list">${c.lines.map(l => {
+            const k = OB.pgn.lineKey(l);
+            const card = OB.store.card(c.id, k);
+            const tag = card ? (OB.srs.isDue(card) ? ['due', 'Due'] : ['ok', 'Got it']) : ['new', 'New'];
+            return `<li><a href="#/train/${c.id}/learn/${encodeURIComponent(k)}"><span class="ln-moves">${OB.pgn.lineText(l).replace(/(\d+\.(?:\.\.)?)/g, '<i>$1</i>')}</span><span class="tag ${tag[0]}">${tag[1]}</span></a></li>`;
+          }).join('')}</ol>
+        </details>
+        <details class="fold" id="coverage">
+          <summary>Prep check<span>Lichess</span></summary>
+          <p class="muted-line">How often real opponents stay inside this course until your prep runs out, and which of their moves you haven't prepared for.</p>
+          <div class="row-btns">
+            <label class="rating-pick">Opponent rating <select id="cov-rating">${[1000, 1200, 1400, 1600, 1800, 2000, 2200].map(r => `<option ${r === 1400 ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+            <button class="btn" id="cov-run">${OB.lichess.token() ? 'Check my prep' : 'Connect Lichess to check'}</button>
+          </div>
+          <div id="cov-out"></div>
+        </details>
         <div class="row-btns actions">
-          <button class="btn ghost" id="pgn">Download PGN</button>
-          <a class="btn ghost" href="#/edit/${c.id}">${c.custom ? 'Edit' : 'Copy and edit'}</a>
-          <button class="btn ghost" id="reset">Reset progress</button>
+          <button class="btn subtle" id="pgn">Download PGN</button>
+          <a class="btn subtle" href="#/edit/${c.id}">${c.custom ? 'Edit' : 'Copy and edit'}</a>
+          <button class="btn subtle" id="reset">Reset progress</button>
           ${c.custom ? '<button class="btn danger" id="del">Delete course</button>' : ''}
         </div>
       </div>`;
+    view.querySelectorAll('.depth-opt').forEach(b => {
+      b.onclick = () => { OB.store.setDepth(c.id, b.dataset.d); coursePage(id); };
+    });
     view.querySelector('#cov-run').onclick = async () => {
       if (!OB.lichess.token()) { OB.lichess.login().catch(e => toast(e.message, 'bad')); return; }
       const out = view.querySelector('#cov-out');
@@ -155,9 +219,9 @@
         const { score, gaps } = await OB.lichess.coverage(c, rating, n => { out.innerHTML = `<p class="muted-line">Checked ${n} positions…</p>`; });
         const pct = Math.round(score * 100);
         out.innerHTML = `
-          <div class="cov-score"><b>${pct}%</b><span>of ${rating}-rated games stay in your course until your prep ends</span></div>
-          ${gaps.length ? `<h4>Biggest gaps</h4><ol class="gaps">${gaps.map(g => `<li><span class="ln-moves">${esc(g.path.length ? OB.pgn.lineText(g.path) : 'Start')} → <b>${esc(g.san)}</b></span><span class="tag due">${Math.round(g.share * 100)}% here · ${(g.reach * 100).toFixed(1)}% of games</span></li>`).join('')}</ol>
-          <p class="muted-line">Add answers to these with <a href="#/edit/${c.id}">${c.custom ? 'Edit' : 'Copy and edit'}</a>.</p>` : '<p>No big gaps. Nice.</p>'}`;
+          <div class="cov-score"><b>${pct}%</b><span>of ${rating}-rated games stay in your prep until it runs out</span></div>
+          ${gaps.length ? `<ol class="gaps">${gaps.map(g => `<li><span class="ln-moves">${esc(g.path.length ? OB.pgn.lineText(g.path) : 'Start')} → <b>${esc(g.san)}</b></span><span class="tag due">${Math.round(g.share * 100)}% play this</span></li>`).join('')}</ol>
+          <p class="muted-line">Add answers with <a href="#/edit/${c.id}">${c.custom ? 'Edit' : 'Copy and edit'}</a>.</p>` : '<p>No big gaps. Your prep is solid.</p>'}`;
       } catch (e) {
         out.innerHTML = `<p class="bad-line">${esc(e.message)}</p>`;
       } finally {
@@ -184,8 +248,8 @@
     view.innerHTML = `
       <div class="page narrow">
         <a class="back" href="${existing ? '#/course/' + existing.id : '#/'}">← Back</a>
-        <h1>${existing && !isCopy ? 'Edit course' : 'Create a course'}</h1>
-        <p class="lead">A course is a PGN: your moves and the replies you expect, with variations in brackets and notes in {curly braces}. The notes show up while you train.</p>
+        <h1>${existing && !isCopy ? 'Edit course' : 'Make your own course'}</h1>
+        <p class="lead">Play the moves on the board (yours and the replies you expect), or paste a PGN. Notes on a move show up right after you play it in training.</p>
         <form id="f" class="form">
           <label>Name<input name="name" required maxlength="60" value="${esc(start.name)}" placeholder="My Sicilian"></label>
           <fieldset class="seg"><legend>I play</legend>
@@ -193,16 +257,18 @@
             <label><input type="radio" name="color" value="b" ${start.color === 'b' ? 'checked' : ''}><span>Black</span></label>
           </fieldset>
           <label>Short description <small>(optional)</small><input name="blurb" maxlength="140" value="${esc(start.blurb)}"></label>
-          <div class="import-row">
-            <label class="file-btn btn ghost">Open .pgn file<input type="file" id="file" accept=".pgn,.txt" hidden></label>
-            <div class="study"><input id="study" placeholder="Lichess study link"><button type="button" class="btn ghost" id="fetch">Import study</button></div>
-          </div>
           <div class="tabs" role="tablist">
             <button type="button" class="tab on" data-tab="board" role="tab">Build on the board</button>
-            <button type="button" class="tab" data-tab="text" role="tab">PGN text</button>
+            <button type="button" class="tab" data-tab="text" role="tab">Paste PGN</button>
           </div>
           <div id="builder"></div>
-          <label id="pgn-wrap" hidden>PGN<textarea name="pgn" id="pgn" rows="12" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4 {Aim at f7.} (3. Bb5 a6) *">${esc(start.pgn)}</textarea></label>
+          <div id="pgn-wrap" hidden>
+            <div class="import-row">
+              <label class="btn subtle">Open .pgn file<input type="file" id="file" accept=".pgn,.txt" hidden></label>
+              <div class="study"><input id="study" placeholder="Lichess study link"><button type="button" class="btn subtle" id="fetch">Import study</button></div>
+            </div>
+            <label>PGN<textarea name="pgn" id="pgn" rows="12" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4 {Aim at f7.} (3. Bb5 a6) *">${esc(start.pgn)}</textarea></label>
+          </div>
           <div id="check" class="check"></div>
           <div class="row-btns"><button class="btn primary" type="submit">Save course</button></div>
         </form>
@@ -214,17 +280,16 @@
       const lines = OB.pgn.lines(root);
       const endsOpp = lines.filter(l => { const t = l[l.length - 1].fen.split(' ')[1]; return (t === 'w' ? 'b' : 'w') !== color; }).length;
       const msgs = [];
-      if (lines.length) msgs.push(`<span class="ok">${lines.length} line${lines.length > 1 ? 's' : ''} found${games > 1 ? ` in ${games} games` : ''}.</span>`);
+      if (lines.length) msgs.push(`<span class="ok">${lines.length} line${lines.length > 1 ? 's' : ''} ready${games > 1 ? ` from ${games} games` : ''}.</span>`);
       else if (f.pgn.value.trim()) msgs.push('<span class="bad">No moves found yet.</span>');
       for (const e of errors) msgs.push(`<span class="bad">${esc(e)}</span>`);
-      if (endsOpp) msgs.push(`<span class="mid">${endsOpp} line${endsOpp > 1 ? 's end' : ' ends'} on your opponent's move. That's fine, but you'll finish those lines without a move of your own to play.</span>`);
+      if (endsOpp) msgs.push(`<span class="mid">${endsOpp} line${endsOpp > 1 ? 's end' : ' ends'} on your opponent's move, so there's nothing for you to play at the end.</span>`);
       view.querySelector('#check').innerHTML = msgs.join('<br>');
       return { lines, errors };
     };
     f.pgn.addEventListener('input', check);
     f.addEventListener('change', check);
     check();
-    // board builder <-> PGN text tabs (both edit the same PGN)
     const builder = OB.builder.mount(view.querySelector('#builder'), f.pgn, () => f.color.value);
     view.querySelectorAll('.tab').forEach(t => {
       t.onclick = () => {
@@ -274,33 +339,33 @@
     };
   }
 
-  // ---------- backup & settings ----------
+  // ---------- data & settings ----------
   function dataPage() {
     const d = OB.store.data;
     view.innerHTML = `
       <div class="page narrow">
-        <a class="back" href="#/">← Library</a>
+        <a class="back" href="#/">← Openings</a>
         <h1>Your data</h1>
-        <p class="lead">Everything is saved in this browser only. Nothing is sent anywhere. Download a backup to move your progress to another device, or to keep it safe if you clear your browser.</p>
+        <p class="lead">Everything lives in this browser. Nothing gets sent anywhere. Download a backup to move your progress to another device.</p>
         <div class="panel">
           <h3>Backup</h3>
           <div class="row-btns">
             <button class="btn primary" id="exp">Download backup</button>
-            <label class="btn ghost">Restore from backup<input type="file" id="imp" accept=".json" hidden></label>
+            <label class="btn subtle">Restore a backup<input type="file" id="imp" accept=".json" hidden></label>
           </div>
         </div>
         <div class="panel">
           <h3>Lichess</h3>
-          <p>Arena and coverage use the Lichess games database, which needs a free Lichess account. OpenBook asks for no permissions: it can't play, post or see anything private. The sign-in is saved only in this browser.</p>
+          <p>Arena and Prep check use the Lichess games database, which needs a free Lichess account. OpenBook asks for no permissions: it can't play, post or see anything private.</p>
           ${OB.lichess.token()
-            ? `<p>Connected${(OB.lichess.account() || {}).username ? ' as <b>' + esc(OB.lichess.account().username) + '</b>' : ''}.</p><button class="btn ghost" id="li-out">Disconnect</button>`
+            ? `<p>Connected${(OB.lichess.account() || {}).username ? ' as <b>' + esc(OB.lichess.account().username) + '</b>' : ''}.</p><button class="btn subtle" id="li-out">Disconnect</button>`
             : '<button class="btn primary" id="li-in">Connect Lichess</button>'}
         </div>
         <div class="panel">
           <h3>Settings</h3>
           <label class="toggle"><input type="checkbox" id="sound" ${d.settings.sound ? 'checked' : ''}><span>Sound effects</span></label>
         </div>
-        <div class="panel danger-zone">
+        <div class="panel">
           <h3>Start over</h3>
           <p>Reset progress on every course. Your own courses stay.</p>
           <button class="btn danger" id="wipe">Reset all progress</button>
@@ -323,7 +388,7 @@
     if (liOut) liOut.onclick = async () => { await OB.lichess.logout(); toast('Disconnected from Lichess'); dataPage(); };
     view.querySelector('#sound').onchange = e => { d.settings.sound = e.target.checked; OB.store.save(); };
     view.querySelector('#wipe').onclick = () => {
-      if (confirm('Reset progress on every course? This cannot be undone (unless you have a backup).')) { OB.store.resetProgress(); toast('All progress reset'); }
+      if (confirm('Reset progress on every course? This cannot be undone (unless you have a backup).')) { OB.store.resetProgress(); toast('All progress reset'); route(); }
     };
   }
 
@@ -332,6 +397,7 @@
     cleanup();
     cleanup = () => {};
     const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+    if (parts[0] === 'openings') { parts[0] = ''; }
     document.body.dataset.page = parts[0] || 'home';
     window.scrollTo(0, 0);
     if (parts[0] === 'train') cleanup = OB.trainer.mount(view, parts[1], parts[2], parts[3]);
@@ -339,25 +405,29 @@
     else if (parts[0] === 'create') editor(null);
     else if (parts[0] === 'edit') editor(parts[1]);
     else if (parts[0] === 'data') dataPage();
-    else library();
+    else home();
+    renderChips();
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + (parts[0] || '')));
   }
+  OB.route = route;
 
-  // ---------- style switch: "Board" (meme-poster look) or "Neon" ----------
-  const THEMES = { board: 'Neon', neon: 'Board' };
+  // ---------- theme: Night (dark, default) or Day (cream board colors) ----------
+  const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
   function applyTheme(t) {
     document.documentElement.dataset.theme = t;
     const btn = document.getElementById('theme');
-    btn.textContent = THEMES[t];
-    btn.title = `Switch to the ${THEMES[t]} style`;
+    btn.innerHTML = t === 'night' ? SUN : MOON;
+    btn.title = t === 'night' ? 'Switch to light' : 'Switch to dark';
+    btn.setAttribute('aria-label', btn.title);
   }
   document.getElementById('theme').onclick = () => {
     const s = OB.store.data.settings;
-    s.theme = s.theme === 'neon' ? 'board' : 'neon';
+    s.theme = s.theme === 'board' ? 'night' : 'board';
     OB.store.save();
     applyTheme(s.theme);
   };
-  applyTheme(OB.store.data.settings.theme === 'neon' ? 'neon' : 'board');
+  applyTheme(OB.store.data.settings.theme === 'board' ? 'board' : 'night');
 
   window.addEventListener('hashchange', route);
   document.getElementById('repo').href = REPO;

@@ -29,45 +29,63 @@
     if (!MODES.some(m => m.id === mode && !m.soon)) mode = 'learn';
     const testing = mode !== 'learn'; // no arrows unless you get stuck
 
+    const s0 = OB.store.courseStats(course);
+    const sub = {
+      learn: s0.total - s0.learned ? `${s0.total - s0.learned} new` : 'all learned',
+      practice: s0.due ? `${s0.due} due` : 'nothing due',
+      drill: 'no hints', time: '60 seconds', puzzles: 'finish the line', arena: 'real Lichess moves',
+    };
+    const cur = MODES.find(m => m.id === mode);
     root.innerHTML = `
       <div class="trainer mode-${mode}">
+        <header class="t-head">
+          <a class="icon-btn" href="#/course/${course.id}" aria-label="Back to course">←</a>
+          <div class="t-title"><h2>${esc(course.name)}</h2><span id="sub">${cur.name}</span></div>
+        </header>
         <div class="t-left">
           <div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div>
           <div class="t-moves" id="moves"></div>
         </div>
         <aside class="t-panel">
-          <div class="t-head">
-            <a class="icon-btn" href="#/course/${course.id}" aria-label="Back to course">←</a>
-            <div>
-              <div class="eyebrow ${course.color}">${course.kind === 'trap' ? 'Trap · you play ' + sideName(course.color) : sideName(course.color) + ' repertoire'}</div>
-              <h2>${esc(course.name)}</h2>
-            </div>
+          <div class="coach">
+            <div class="coach-face" id="coach-face">${OB.face('calm')}</div>
+            <div class="feed" id="feed" aria-live="polite"></div>
           </div>
-          <div class="modes">${MODES.map(m => m.soon
-            ? `<span class="mode soon" title="Coming soon">${m.name}<small>soon</small></span>`
-            : `<a class="mode ${m.id === mode ? 'on' : ''}" href="#/train/${course.id}/${m.id}" title="${m.tip}">${m.name}</a>`).join('')}</div>
-          <div class="t-progress" id="progress"></div>
           <div class="hud" id="hud" hidden></div>
-          <div class="feed" id="feed" aria-live="polite"></div>
           <div class="t-result" id="result" hidden></div>
-          <div class="t-actions">
-            <button class="btn ghost" id="hint" title="Hint (H)">Hint</button>
-            <button class="btn ghost" id="restart" title="Restart (R)">Restart</button>
-            <button class="btn ghost" id="flip" title="Flip board (F)">Flip</button>
-          </div>
+          <nav class="modes" aria-label="Modes">
+            <a class="mode on" href="#/train/${course.id}/${mode}"><b>${cur.name}</b><span>${sub[mode]}</span></a>
+            ${MODES.filter(m => m.id !== mode).map(m => `<a class="mode" href="#/train/${course.id}/${m.id}" title="${m.tip}"><b>${m.name}</b><span>${sub[m.id]}</span></a>`).join('')}
+          </nav>
+          <div class="t-progress" id="progress"></div>
           <details class="lines" id="lines"><summary>All lines</summary><ol></ol></details>
         </aside>
+        <div class="t-actions">
+          <button class="btn subtle" id="hint" title="Hint (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
+          <button class="btn subtle" id="restart" title="Restart (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>Restart</button>
+          <button class="btn subtle" id="flip" title="Flip board (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Flip</button>
+        </div>
       </div>`;
 
     const $ = sel => root.querySelector(sel);
     const board = new OB.Board($('#board'), { orientation: course.color, onMove: m => userMove(m) });
-    // every result card gets a face that matches how it went
+    // the coach's face follows what just happened
+    let mood = 'calm', inARow = 0;
+    function setMood(m) {
+      if (m === mood) return;
+      mood = m;
+      const el = $('#coach-face');
+      el.innerHTML = OB.face(m);
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    }
+    // every result card gets a big face that matches how it went
     const resultEl = $('#result');
     new MutationObserver(() => {
       const b = resultEl.querySelector('.big');
       if (!b || resultEl.querySelector('.r-face')) return;
-      const mood = b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
-      b.insertAdjacentHTML('beforebegin', `<div class="r-face">${OB.face(/best/i.test(b.textContent) ? 'shades' : mood)}</div>`);
+      const m = /best|clean|locked/i.test(b.textContent) && b.classList.contains('ok') ? 'shades' : b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
+      b.insertAdjacentHTML('beforebegin', `<div class="r-face">${OB.face(m)}</div>`);
+      setMood(m);
     }).observe(resultEl, { childList: true });
     let game, line, idx, mistakes, hints, wrongHere, queue, qi, timer, done;
     let feed = [];
@@ -118,25 +136,29 @@
     }
 
     // ---------- feed of notes ----------
+    // the coach talks in chat bubbles: newest at the bottom, older ones fade
     function say(label, text, kind = '') {
-      feed.unshift({ label, text, kind });
-      feed = feed.slice(0, 3);
-      $('#feed').innerHTML = feed.map((f, i) => `<div class="note ${f.kind} ${i ? 'old' : ''}"><div class="note-label">${f.label}</div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</div>`).join('');
+      feed.push({ label, text, kind });
+      feed = feed.slice(-3);
+      const n = feed.length;
+      $('#feed').innerHTML = feed.map((f, i) => `<div class="note ${f.kind} ${i < n - 1 ? 'old' : ''}"><div class="note-label">${f.label}</div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</div>`).join('');
     }
+    // replace the newest bubble (e.g. "Your move." becomes "Book move.")
+    function unsay() { feed.pop(); }
 
-    function stamp(text, kind) {
+    // a chess-annotation badge on the square + the meme guy popping out from the board edge
+    function stamp(text, kind, sq) {
+      if (sq != null && sq >= 0) board.badge(sq, text, kind);
       const s = $('#stamp');
       s.className = 'stamp';
-      s.innerHTML = OB.face({ brilliant: 'smug', blunder: 'cry', mate: 'shades' }[kind] || 'calm') + `<span class="stamp-badge">${text}</span>`;
+      s.innerHTML = OB.face({ brilliant: 'smug', blunder: 'cry', mate: 'shades' }[kind] || 'calm');
       void s.offsetWidth; // restart the animation
       s.className = 'stamp show ' + kind;
     }
 
     function renderMoves() {
       const played = line.slice(0, idx);
-      $('#moves').innerHTML = played.length
-        ? played.map((n, i) => `<span class="chip ${i === idx - 1 ? 'cur' : ''}">${esc(OB.pgn.moveLabel(n))}</span>`).join('')
-        : '<span class="chip muted">Starting position</span>';
+      $('#moves').innerHTML = played.map((n, i) => `<span class="chip ${i === idx - 1 ? 'cur' : ''}">${esc(OB.pgn.moveLabel(n))}</span>`).join('');
     }
 
     // ---------- arena: real-player replies from the Lichess explorer ----------
@@ -176,7 +198,7 @@
       if (game.turn() === course.color) {
         board.movable = course.color;
         wrongHere = 0;
-        say('Your move', '', 'you');
+        say('Your move.', '', 'you');
         return;
       }
       board.movable = null;
@@ -220,21 +242,23 @@
         board.setArrows([]);
         A.node = child;
         line.push({ san: m.san }); idx = line.length; renderArenaMoves();
-        feed.shift();
-        say(`✓ ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
+        unsay();
+        say(`Book move. ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
+        inARow++; setMood(inARow >= 3 ? 'smug' : 'calm');
         setTimeout(arenaStep, 250);
         return true;
       }
       OB.sfx.wrong();
-      stamp('??', 'blunder');
+      stamp('??', 'blunder', m.to);
+      inARow = 0; setMood('cry');
       wrongHere++;
       if (wrongHere === 1) mistakes++;
       board.mark(m.to, 'bad', 700);
-      feed.shift();
+      unsay();
       if (wrongHere >= 2) {
         board.setArrows(node.children.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
         say(`${esc(m.san)} isn't in your repertoire`, `Prepared here: ${node.children.map(c => c.san).join(', ')}.`, 'bad');
-      } else say(`${esc(m.san)} isn't in your repertoire`, 'Try again.', 'bad');
+      } else say(`${esc(m.san)}? Not the book move.`, 'Try again.', 'bad');
       return false;
     }
 
@@ -273,10 +297,27 @@
       renderHud();
       if (!queue.length) return empty();
       if (mode === 'time') return countdown();
+      if (mode === 'learn' && !onlyLine && !course.depthChosen && course.essentialsCount < course.allLines.length) return depthPicker();
       if (testing && mode !== 'practice' && !learnedLines().length) {
         S.notice = "You haven't learned any lines in this course yet, so this uses all of them. Learn mode first makes it easier.";
       }
       playLine(queue[0]);
+    }
+
+    // like the big trainers: pick Essentials or Full mastery before your first lesson
+    function depthPicker() {
+      board.movable = null;
+      game = new Game(course.root.fen);
+      board.setGame(game);
+      line = []; idx = 0; renderMoves();
+      const r = $('#result');
+      r.hidden = false;
+      r.innerHTML = `<div class="big">How deep do you want to go?</div>
+        <div class="depth">
+          <button type="button" class="depth-opt on" data-d="essentials"><b>Essentials</b><span>${course.essentialsCount} lines · most players start here</span></button>
+          <button type="button" class="depth-opt" data-d="full"><b>Full mastery</b><span>${course.allLines.length} lines · every sideline</span></button>
+        </div><p class="muted-line">You can switch any time on the course page.</p>`;
+      r.querySelectorAll('.depth-opt').forEach(b => { b.onclick = () => { OB.store.setDepth(course.id, b.dataset.d); OB.route(); }; });
     }
 
     function countdown() {
@@ -331,13 +372,13 @@
       const r = $('#result');
       r.hidden = false;
       if (mode === 'learn') {
-        r.innerHTML = `<div class="big ok">All lines learned</div><p>Every line in this course is in your spaced-repetition queue. Try Drill or a Time trial while you wait.</p>
+        r.innerHTML = `<div class="big ok">All learned.</div><p>Every line is in your review queue now. Drill or Time trial while you wait.</p>
           <div class="row-btns"><a class="btn primary" href="#/train/${course.id}/practice">Practice</a><a class="btn ghost" href="#/train/${course.id}/time">Time trial</a></div>`;
       } else if (!s.learned) {
-        r.innerHTML = `<div class="big">Nothing to practice yet</div><p>Learn a few lines first. They join your practice queue as you finish them.</p>
+        r.innerHTML = `<div class="big">Nothing to review yet.</div><p>Learn a line and it shows up here tomorrow.</p>
           <a class="btn primary" href="#/train/${course.id}/learn">Start learning</a>`;
       } else {
-        r.innerHTML = `<div class="big ok">All caught up</div><p>Next review ${OB.srs.whenLabel({ due: s.nextDue })}. Reviewing early is fine, it just counts for less.</p>
+        r.innerHTML = `<div class="big ok">You're caught up.</div><p>Go touch grass. Or drill. Next review ${OB.srs.whenLabel({ due: s.nextDue })}.</p>
           <div class="row-btns"><button class="btn primary" id="early">Review anyway</button><a class="btn ghost" href="#/train/${course.id}/drill">Drill instead</a></div>`;
         r.querySelector('#early').onclick = () => { r.hidden = true; start(true); };
       }
@@ -407,10 +448,10 @@
       if (mode === 'learn') {
         // like a real course: you get the idea, not the move. Hints only if you ask or miss.
         board.setArrows([]);
-        say('Your move', 'Find the move from this opening. Stuck? Press Hint. The explanation shows once you play it.', 'you');
+        say('Your move.', 'Find the book move. Stuck? Hit Hint.', 'you');
       } else {
         board.setArrows([]);
-        if (mode !== 'time') say('Your move', '', 'you');
+        if (mode !== 'time') say('Your move.', '', 'you');
       }
     }
 
@@ -429,10 +470,11 @@
         board.mark(m.to, 'good', 600);
         if (mode === 'time') { S.score++; renderHud(); }
         else {
-          feed.shift(); // replace the "Your move" / "Play X" prompt
-          say(`✓ ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
+          unsay(); // replace the "Your move" / "Play X" prompt
+          say(`Book move. ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'good');
+          inARow++; setMood(inARow >= 3 ? 'smug' : 'calm');
         }
-        if (/#$/.test(node.san)) stamp('#', 'mate');
+        if (/#$/.test(node.san)) { stamp('#', 'mate', m.to); setMood('shades'); }
         renderMoves();
         step();
         return true;
@@ -442,12 +484,13 @@
       if (parent.children.some(c => c.san === m.san)) {
         OB.sfx.wrong();
         board.mark(m.from, 'alt', 700);
-        if (mode !== 'time') feed.shift();
+        if (mode !== 'time') unsay();
         say('Also in your repertoire', `${m.san} is prepared too, but this line goes another way. Try again.`, 'alt');
         return false;
       }
       OB.sfx.wrong();
-      stamp('??', 'blunder');
+      stamp('??', 'blunder', m.to);
+      inARow = 0; setMood('cry');
       wrongHere++;
       if (wrongHere === 1) mistakes++;
       board.mark(m.to, 'bad', 700);
@@ -459,17 +502,17 @@
         renderHud();
         return false;
       }
-      feed.shift();
+      unsay();
       if (wrongHere >= 2) {
         board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
-        say(`${esc(m.san)} isn't the move`, `The move here is ${node.san}. Play it to continue.`, 'bad');
+        say(`${esc(m.san)}? Not the book move.`, `It's ${node.san}. Play it to keep going.`, 'bad');
       } else if (mode === 'learn') {
         board.mark(node.from, 'hint'); // learning: one miss shows which piece moves
-        say(`${esc(m.san)} isn't the move`, `Hint: move the highlighted ${OB.pieceNames[game.get(node.from)[1]]}.`, 'bad');
+        say(`${esc(m.san)}? Not the book move.`, `Here's a nudge: move the highlighted ${OB.pieceNames[game.get(node.from)[1]]}.`, 'bad');
       } else {
-        say(`${esc(m.san)} isn't the move`, 'Try again. Press Hint if you are stuck.', 'bad');
+        say(`${esc(m.san)}? Not the book move.`, 'Try again. Hint is there if you need it.', 'bad');
       }
-      if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
+      if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); setMood('rage'); }
       return false;
     }
 
@@ -483,6 +526,7 @@
       if (done || S.over || !line || idx >= line.length || !yourTurn()) return;
       const node = line[idx];
       hints++;
+      inARow = 0; setMood('sweat');
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       if (board.arrows.length) return;
       // first show which piece moves, then (second press) the full arrow
@@ -505,7 +549,7 @@
         timer = setTimeout(nextInQueue, 250);
         return;
       }
-      if (clean) stamp('!!', 'brilliant');
+      if (clean) stamp('!!', 'brilliant', line.length ? line[line.length - 1].to : -1);
       OB.sfx.done();
       const r = $('#result');
       r.hidden = false;
@@ -515,8 +559,8 @@
         if (clean) S.streak++;
         const isBest = OB.store.setBest(course.id, 'drill', S.streak);
         renderHud();
-        r.innerHTML = `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? (isBest && S.streak > 1 ? `New best streak: ${S.streak}` : `Streak ${S.streak}`) : 'Streak broken'}</div>
-          <p>${clean ? 'Perfect line. Keep it going.' : `${mistakes} mistake${mistakes === 1 ? '' : 's'}${hints ? ' and a hint' : ''}. Back to zero.`}</p>
+        r.innerHTML = `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? (isBest && S.streak > 1 ? `New best: ${S.streak} in a row` : `${S.streak} in a row`) : "Streak's gone."}</div>
+          <p>${clean ? 'Clean line. Keep it going.' : 'Happens. Back to zero, go again.'}</p>
           <div class="row-btns"><button class="btn primary" id="next">Next line <kbd>Enter</kbd></button></div>`;
         const next = r.querySelector('#next');
         next.onclick = nextInQueue;
@@ -546,14 +590,14 @@
       const card = OB.srs.review(OB.store.card(course.id, key), grade);
       OB.store.setCard(course.id, key, card);
       renderProgress();
-      const verdict = grade === OB.srs.GOOD ? ['Perfect line', 'ok'] : grade === OB.srs.HARD ? ['Line complete', 'mid'] : ['Needs work', 'bad'];
+      const verdict = grade === OB.srs.GOOD ? ['Zero hints. Clean.', 'ok'] : grade === OB.srs.HARD ? ['Line locked in.', 'mid'] : ['We need to talk.', 'bad'];
       const more = qi + 1 < queue.length;
       r.innerHTML = `
         <div class="big ${verdict[1]}">${verdict[0]}</div>
         <p>${mistakes ? `${mistakes} mistake${mistakes > 1 ? 's' : ''}` : 'No mistakes'}${hints ? `, ${hints} hint${hints > 1 ? 's' : ''}` : ''}. Back for review <b>${OB.srs.whenLabel(card)}</b>.</p>
         <div class="row-btns">
           ${more ? '<button class="btn primary" id="next">Next line <kbd>Enter</kbd></button>' : `<a class="btn primary" href="#/train/${course.id}/${mode === 'learn' ? 'practice' : 'drill'}">${mode === 'learn' ? 'Practice these' : 'Drill'}</a>`}
-          <button class="btn ghost" id="again">Replay</button>
+          <button class="btn subtle" id="again">Run it back</button>
         </div>`;
       const next = r.querySelector('#next');
       if (next) { next.onclick = () => { qi++; playLine(queue[qi]); }; next.focus(); }

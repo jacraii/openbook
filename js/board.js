@@ -248,6 +248,41 @@
     }
   }
 
+  // A chess-annotation badge (!!, ?? or #) on a square's corner, like the big chess sites show.
+  Board.prototype.badge = function (sq, text, kind) {
+    const [x, y] = this.sqToXY(sq);
+    const b = document.createElement('div');
+    b.className = 'b-badge ' + (kind || '');
+    b.textContent = text;
+    b.style.left = `${(x + 1) * 12.5}%`;
+    b.style.top = `${y * 12.5}%`;
+    this.el.appendChild(b);
+    setTimeout(() => b.classList.add('out'), 1100);
+    setTimeout(() => b.remove(), 1500);
+  };
+
+  // A small static board for cards and previews. last = { from, to } to highlight.
+  OB.miniBoard = function (fen, orientation = 'w', last = null) {
+    const b = OB.chess.parseFen(fen).b;
+    let h = '<div class="mini" aria-hidden="true">';
+    for (let cell = 0; cell < 64; cell++) {
+      const sq = orientation === 'w' ? cell : 63 - cell;
+      const cls = ((sq >> 3) + (sq & 7)) % 2 ? 'd' : 'l';
+      const lm = last && (sq === last.from || sq === last.to) ? ' lm' : '';
+      h += `<i class="${cls}${lm}">${b[sq] ? OB.pieceSvg(b[sq]) : ''}</i>`;
+    }
+    return h + '</div>';
+  };
+
+  // The position a course is "about": a few moves into its first line (the whole line for a trap).
+  OB.showcase = function (c) {
+    const line = c.lines[0] || (c.allLines || [])[0];
+    if (!line || !line.length) return { fen: c.root.fen, last: null };
+    const n = c.kind === 'trap' ? line.length : Math.min(line.length, c.color === 'w' ? 5 : 6);
+    const node = line[n - 1];
+    return { fen: node.fen, last: { from: node.from, to: node.to } };
+  };
+
   OB.Board = Board;
   OB.sqLabel = sqName;
 })(window.OB = window.OB || {});

@@ -14,10 +14,14 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 - **Arena**: your opponent plays the moves real Lichess players at your rating play. When they leave your course, you see which move it was and how often it's played. Each course keeps its own Arena rating.
 - **Coverage**: how often real opponents stay inside your course, and the biggest gaps to fix.
 - **Board builder**: build a course by playing moves on a board, with a note on any move. It edits the same PGN as the text box.
-- **Two styles**: *Board* (cream and wood, outlined captions, sticker cards, meme-guy reactions) and *Neon* (night city). Switch in the header.
+- **A coach with a face**: an original meme-guy doodle talks to you in chat bubbles, and his mood follows what you just did (smug on a streak, crying on a blunder, sunglasses on a clean line). Chess-annotation badges (!!, ??, #) pop on the square.
+- **Night and Day themes**: warm dark (default) or cream and wood. Sun/moon button in the header.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **13 opening courses, 109 lines**: Italian, London, Scotch, Vienna, Ruy Lopez, King's Gambit and English for White; Caro-Kann, Queen's Gambit Declined, Sicilian Dragon, French, Scandinavian and King's Indian for Black.
+- **33 opening courses and 9 traps: 117 Essentials lines, 208 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
+  - White: Italian, London, Scotch, Vienna, Ruy Lopez, King's Gambit, English, Alapin, Smith-Morra, Evans Gambit, Jobava London, Trompowsky, Catalan, Réti.
+  - Black: Caro-Kann, Queen's Gambit Declined, Sicilian Dragon, French, Scandinavian, King's Indian, Petroff, Alekhine, Grünfeld, Modern Benoni, Tarrasch, QGA, Traxler, 1...e5 for Black.
+  - Counter courses: Counter the London, Caro-Kann, Scandinavian, French and Vienna.
 - **Backup**: download all your progress as one file and restore it on another device. Download any course as PGN.
 - Works on phone and laptop: click-to-move or drag, keyboard shortcuts (H hint, R restart, F flip, Enter next line).
 
@@ -55,7 +59,8 @@ node tests/pgn.test.js
 | `js/lichess.js` | Sign in with Lichess, opening explorer, coverage |
 | `js/builder.js` | Board builder for courses |
 | `js/faces.js` | The meme-guy reaction drawings (original SVG) |
-| `js/courses-extra.js` | Extra lines merged into every course |
+| `js/courses-extra.js` | Full mastery lines for the first 13 courses |
+| `js/courses-pack2.js` | Counter courses and 14 more openings |
 | `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
 | `js/store.js` | Saving to localStorage, backup, sound effects |
 | `js/app.js` | Pages and routing |

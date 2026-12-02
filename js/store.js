@@ -26,16 +26,33 @@
   const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   // Parsed courses are cached so the PGN is only read once per page load.
+  // A course has Essentials (its own PGN) and optional Full mastery lines (raw.mastery).
+  // Which set you train is your choice per course: data.depth[id] = 'essentials' | 'full'.
   const parsed = {};
+  const depthOf = id => (data.depth || {})[id] || null;
   function course(id) {
     const raw = data.courses[id] || OB.starterCourses.find(c => c.id === id);
     if (!raw) return null;
-    if (!parsed[id] || parsed[id].pgn !== raw.pgn) {
-      const { root, errors } = OB.pgn.parse(raw.pgn);
-      const lines = OB.pgn.lines(root);
-      parsed[id] = { ...raw, pgn: raw.pgn, root, errors, lines };
+    const depth = depthOf(id) === 'full' ? 'full' : 'essentials';
+    const sig = raw.pgn + '|' + (raw.mastery || '') + '|' + depth;
+    if (!parsed[id] || parsed[id]._sig !== sig) {
+      const full = OB.pgn.parse(raw.mastery ? raw.pgn + '\n\n' + raw.mastery : raw.pgn);
+      const allLines = OB.pgn.lines(full.root);
+      const essentialKeys = new Set(raw.mastery ? OB.pgn.lines(OB.pgn.parse(raw.pgn).root).map(OB.pgn.lineKey) : allLines.map(OB.pgn.lineKey));
+      const essentials = allLines.filter(l => essentialKeys.has(OB.pgn.lineKey(l)));
+      parsed[id] = {
+        ...raw, _sig: sig, root: full.root, errors: full.errors,
+        allLines, essentialsCount: essentials.length, depth, depthChosen: !!depthOf(id),
+        lines: depth === 'full' ? allLines : essentials,
+      };
     }
     return parsed[id];
+  }
+  function setDepth(id, depth) {
+    data.depth = data.depth || {};
+    data.depth[id] = depth;
+    delete parsed[id];
+    save();
   }
 
   const allCourses = () => [...OB.starterCourses.map(c => c.id), ...Object.keys(data.courses)].map(course).filter(Boolean);
@@ -67,6 +84,7 @@
     get data() { return data; },
     save,
     course,
+    setDepth,
     allCourses,
     courseStats,
     streak,

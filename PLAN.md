@@ -23,4 +23,5 @@ with no subscription, no account, and no copied logos, text, art or courses.
 2. **Modes** (done): Drill, Time trial, Puzzles, trap pack, 13 openings, opening of the day, Board style.
 3. **Builder** (done): build a course by playing moves on the board and typing notes; PGN export.
 4. **Lichess** (done, needs a Lichess sign-in): import a study, coverage score, Arena mode against real-player moves.
-5. **Polish**: offline (PWA), sounds, keyboard shortcuts, hosting on GitHub Pages.
+5. **Redesign** (done): Night/Day themes, mini boards, coach with moods, Essentials/Full mastery, counter courses.
+6. **Next**: offline (PWA), hosting on GitHub Pages, more openings.

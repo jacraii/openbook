@@ -85,6 +85,7 @@
   };
 
   for (const c of OB.starterCourses) {
-    if (EXTRA[c.id]) c.pgn = c.pgn + '\n\n' + EXTRA[c.id].trim();
+    // extra lines are "Full mastery" lines; the course's own PGN is the "Essentials"
+    if (EXTRA[c.id]) c.mastery = ((c.mastery || '') + '\n\n' + EXTRA[c.id].trim()).trim();
   }
 })(window.OB = window.OB || {});
