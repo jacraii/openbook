@@ -116,7 +116,7 @@
         <a class="today" href="#/course/${today.id}">
           <div class="today-top"><span class="today-tag">Today's opening</span><b>${esc(today.name)}</b></div>
           <div class="today-board">${OB.miniBoard(sc.fen, today.color, sc.last)}</div>
-          <div class="today-face">${OB.face('smug')}</div>
+          <div class="today-face">${OB.face('shades')}</div>
           <p class="today-vibe">${esc(today.vibe || today.blurb || '')}</p>
           <span class="go">Learn it in 5 min →</span>
         </a>` : ''}

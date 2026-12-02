@@ -149,7 +149,7 @@ body[data-page="train"] .foot { display: none; }
 .today-tag { font-size: 14px; color: var(--muted); font-weight: 600; }
 .today-top b { font-size: 18px; }
 .today-board { position: relative; }
-.today-face { position: absolute; right: -34px; bottom: 38px; width: 150px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); transform: rotate(6deg); pointer-events: none; }
+.today-face { position: absolute; right: -40px; bottom: 30px; width: 175px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); transform: rotate(6deg); pointer-events: none; }
 .today-face .face { width: 100%; height: auto; display: block; }
 .today-vibe { margin: 14px 120px 8px 0; color: var(--text-2); font-size: 15px; }
 .go { font-weight: 700; color: var(--brill); font-size: 15px; }
