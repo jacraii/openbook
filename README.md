@@ -18,9 +18,9 @@ No account, no subscription, no tracking: your progress is saved in your own bro
 - **Night and Day themes**: warm dark (default) or cream and wood. Sun/moon button in the header.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **44 opening courses and 12 traps: 149 Essentials lines, 258 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
-  - White: Italian, London, Scotch, Scotch Four Knights, Vienna, Ruy Lopez, King's Gambit, Danish Gambit, Bishop's Opening, English, Queen's Gambit, Colle-Zukertort, Alapin, Smith-Morra, Evans Gambit, Jobava London, Trompowsky, Catalan, Réti.
-  - Black: Caro-Kann, Queen's Gambit Declined, Slav, Nimzo-Indian, Sicilian Dragon, Sicilian Najdorf, French, Scandinavian, King's Indian, Dutch, Pirc, Petroff, Alekhine, Grünfeld, Modern Benoni, Tarrasch, QGA, Traxler, 1...e5 for Black.
+- **49 opening courses and 13 traps: 162 Essentials lines, 275 with Full mastery.** Pick your depth per course: *Essentials* (the lines most players need) or *Full mastery* (every sideline).
+  - White: Italian, London, Scotch, Scotch Four Knights, Vienna, Ruy Lopez, King's Gambit, Danish Gambit, Halloween Gambit, Two Knights & Fried Liver, King's Indian Attack, Bishop's Opening, English, Queen's Gambit, Colle-Zukertort, Alapin, Smith-Morra, Evans Gambit, Jobava London, Trompowsky, Catalan, Réti.
+  - Black: Caro-Kann, Queen's Gambit Declined, Slav, Nimzo-Indian, Sicilian Dragon, Accelerated Dragon, Sicilian Najdorf, French, Philidor, Scandinavian, King's Indian, Dutch, Pirc, Petroff, Alekhine, Grünfeld, Modern Benoni, Tarrasch, QGA, Traxler, 1...e5 for Black.
   - Counter courses: Counter the London, Caro-Kann, Scandinavian, French, Vienna and English.
 - **Backup**: download all your progress as one file and restore it on another device. Download any course as PGN.
 - Works on phone and laptop: click-to-move or drag, keyboard shortcuts (H hint, R restart, F flip, Enter next line).
