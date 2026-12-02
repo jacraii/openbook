@@ -6,6 +6,7 @@ require('../js/courses.js');
 globalThis.window = globalThis;
 require('../js/courses-more.js');
 require('../js/traps.js');
+require('../js/courses-extra.js');
 const { parse, write, lines, lineKey } = globalThis.OB.pgn;
 
 let failed = 0;

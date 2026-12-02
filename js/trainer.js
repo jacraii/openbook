@@ -18,7 +18,7 @@
     { id: 'drill', name: 'Drill', tip: 'Random lines, no help. Keep the streak alive' },
     { id: 'time', name: 'Time trial', tip: '60 seconds. A point per correct move' },
     { id: 'puzzles', name: 'Puzzles', tip: 'Jump into the middle of a line and finish it' },
-    { id: 'arena', name: 'Arena', soon: true },
+    { id: 'arena', name: 'Arena', tip: 'The opponent plays what real Lichess players at your rating play' },
   ];
   const TIME_LIMIT = 60;
   const PUZZLES_PER_ROUND = 10;
@@ -61,6 +61,14 @@
 
     const $ = sel => root.querySelector(sel);
     const board = new OB.Board($('#board'), { orientation: course.color, onMove: m => userMove(m) });
+    // every result card gets a face that matches how it went
+    const resultEl = $('#result');
+    new MutationObserver(() => {
+      const b = resultEl.querySelector('.big');
+      if (!b || resultEl.querySelector('.r-face')) return;
+      const mood = b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
+      b.insertAdjacentHTML('beforebegin', `<div class="r-face">${OB.face(/best/i.test(b.textContent) ? 'shades' : mood)}</div>`);
+    }).observe(resultEl, { childList: true });
     let game, line, idx, mistakes, hints, wrongHere, queue, qi, timer, done;
     let feed = [];
     // session scores for drill / time / puzzles
@@ -119,7 +127,7 @@
     function stamp(text, kind) {
       const s = $('#stamp');
       s.className = 'stamp';
-      s.textContent = text;
+      s.innerHTML = OB.face({ brilliant: 'smug', blunder: 'cry', mate: 'shades' }[kind] || 'calm') + `<span class="stamp-badge">${text}</span>`;
       void s.offsetWidth; // restart the animation
       s.className = 'stamp show ' + kind;
     }
@@ -131,8 +139,132 @@
         : '<span class="chip muted">Starting position</span>';
     }
 
+    // ---------- arena: real-player replies from the Lichess explorer ----------
+    const A = { node: null, rating: 1000, busy: false };
+    function arenaRating() { return ((OB.store.data.arena || {})[course.id]) || 1000; }
+    function setArenaRating(r) { OB.store.data.arena = OB.store.data.arena || {}; OB.store.data.arena[course.id] = r; OB.store.save(); }
+
+    function arenaStart() {
+      board.movable = null;
+      game = new Game(course.root.fen);
+      board.setGame(game);
+      board.setArrows([]);
+      line = []; idx = 0; renderMoves();
+      feed = []; $('#feed').innerHTML = '';
+      $('#hud').hidden = false;
+      A.rating = arenaRating();
+      $('#hud').innerHTML = `<div><b>${A.rating}</b><span>arena rating</span></div><div><b>${S.solved}</b><span>wins</span></div><div><b>${S.played}</b><span>games</span></div>`;
+      const r = $('#result');
+      if (!OB.lichess.token()) {
+        r.hidden = false;
+        r.innerHTML = `<div class="big">Arena</div><p>Your opponent plays the moves real Lichess players at your rating play, so you face what you'll really meet. It needs a free Lichess account (Lichess requires sign-in for its move database). OpenBook only asks for read-only access with no permissions.</p>
+          <div class="row-btns"><button class="btn primary" id="connect">Connect Lichess</button></div>`;
+        r.querySelector('#connect').onclick = () => OB.lichess.login().catch(e => OB.toast(e.message, 'bad'));
+        return;
+      }
+      r.hidden = true;
+      A.node = course.root;
+      mistakes = 0; hints = 0; wrongHere = 0; done = false;
+      say(`Arena · rated ${A.rating}`, `Opponents play like real ${OB.lichess.nearestRating(A.rating)}-rated players. Stay in your repertoire as long as you can.`, 'info');
+      arenaStep();
+    }
+
+    async function arenaStep() {
+      if (done) return;
+      const node = A.node;
+      if (!node.children.length) return arenaEnd('prep');
+      if (game.turn() === course.color) {
+        board.movable = course.color;
+        wrongHere = 0;
+        say('Your move', '', 'you');
+        return;
+      }
+      board.movable = null;
+      let ex;
+      try {
+        ex = await OB.lichess.explore(game.fen(), A.rating);
+      } catch (e) {
+        say(e.needsLogin ? 'Connect Lichess' : "Couldn't reach Lichess", e.message, 'bad');
+        if (e.needsLogin) arenaStart();
+        return;
+      }
+      if (done) return;
+      if (!ex.total || !ex.moves.length) return arenaEnd('nogames');
+      const pick = OB.lichess.pickWeighted(ex.moves);
+      const m = game.move(pick.san);
+      if (!m) return arenaEnd('nogames');
+      (m.captured ? OB.sfx.capture : OB.sfx.move)();
+      board.setGame(game, { lastMove: m, animate: m });
+      const child = node.children.find(c => c.san === m.san);
+      line.push({ san: m.san, fen: game.fen(), parent: { fen: node.fen } }); idx = line.length; renderArenaMoves();
+      if (!child) return arenaEnd('gap', pick);
+      A.node = child;
+      say(`They play ${esc(OB.pgn.moveLabel(child))}`, `${Math.round(pick.share * 100)}% of players pick this here.`);
+      setTimeout(arenaStep, 350);
+    }
+
+    function renderArenaMoves() {
+      $('#moves').innerHTML = line.map((n, i) => `<span class="chip ${i === line.length - 1 ? 'cur' : ''}">${esc(n.san)}</span>`).join('') || '<span class="chip muted">Starting position</span>';
+    }
+
+    function arenaMove(m) {
+      if (done) return false;
+      const node = A.node;
+      const child = node.children.find(c => c.san === m.san);
+      if (child) {
+        game.move(m.san);
+        OB.store.logMove();
+        (m.captured ? OB.sfx.capture : OB.sfx.right)();
+        board.marks = {};
+        board.setGame(game, { lastMove: m, animate: board.dragged ? null : m });
+        board.setArrows([]);
+        A.node = child;
+        line.push({ san: m.san }); idx = line.length; renderArenaMoves();
+        feed.shift();
+        say(`✓ ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
+        setTimeout(arenaStep, 250);
+        return true;
+      }
+      OB.sfx.wrong();
+      stamp('??', 'blunder');
+      wrongHere++;
+      if (wrongHere === 1) mistakes++;
+      board.mark(m.to, 'bad', 700);
+      feed.shift();
+      if (wrongHere >= 2) {
+        board.setArrows(node.children.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
+        say(`${esc(m.san)} isn't in your repertoire`, `Prepared here: ${node.children.map(c => c.san).join(', ')}.`, 'bad');
+      } else say(`${esc(m.san)} isn't in your repertoire`, 'Try again.', 'bad');
+      return false;
+    }
+
+    function arenaEnd(why, pick) {
+      done = true;
+      board.movable = null;
+      S.played++;
+      const won = !mistakes && !hints;
+      if (won) S.solved++;
+      A.rating = Math.max(100, A.rating + (won ? 12 : -12));
+      setArenaRating(A.rating);
+      if (won) stamp('!!', 'brilliant');
+      OB.sfx.done();
+      const reason = why === 'gap'
+        ? `They played <b>${esc(pick.san)}</b> (${Math.round(pick.share * 100)}% of players here), and your course has no answer to it yet. That's a gap worth adding.`
+        : why === 'prep' ? 'You reached the end of your preparation.' : 'Real players almost never reach this position, so the game ends here.';
+      const r = $('#result');
+      r.hidden = false;
+      r.innerHTML = `<div class="big ${won ? 'ok' : 'bad'}">${won ? 'Win' : 'Loss'} · ${A.rating} (${won ? '+' : '−'}12)</div>
+        <p>${reason}${mistakes ? ` You also left your repertoire ${mistakes} time${mistakes > 1 ? 's' : ''}.` : ''}</p>
+        <div class="row-btns"><button class="btn primary" id="again">Next game <kbd>Enter</kbd></button>
+        ${why === 'gap' ? `<a class="btn ghost" href="#/edit/${course.id}">Add a line</a>` : ''}</div>`;
+      $('#hud').innerHTML = `<div><b>${A.rating}</b><span>arena rating</span></div><div><b>${S.solved}</b><span>wins</span></div><div><b>${S.played}</b><span>games</span></div>`;
+      r.querySelector('#again').onclick = arenaStart;
+      r.querySelector('#again').focus();
+    }
+
     // ---------- starting a session ----------
     function start(early) {
+      if (mode === 'arena') return arenaStart();
       queue = buildQueue(early);
       qi = 0;
       Object.assign(S, { streak: 0, score: 0, solved: 0, played: 0, endsAt: 0, over: false });
@@ -273,8 +405,9 @@
       wrongHere = 0;
       board.movable = course.color;
       if (mode === 'learn') {
-        board.setArrows([{ from: node.from, to: node.to, kind: 'learn' }]);
-        say(`Play <b>${esc(node.san)}</b>`, node.comment, 'you');
+        // like a real course: you get the idea, not the move. Hints only if you ask or miss.
+        board.setArrows([]);
+        say('Your move', 'Find the move from this opening. Stuck? Press Hint. The explanation shows once you play it.', 'you');
       } else {
         board.setArrows([]);
         if (mode !== 'time') say('Your move', '', 'you');
@@ -282,6 +415,7 @@
     }
 
     function userMove(m) {
+      if (mode === 'arena') return arenaMove(m);
       if (done || S.over) return false;
       const node = line[idx];
       if (m.san === node.san) {
@@ -289,6 +423,7 @@
         idx++;
         OB.store.logMove();
         (m.captured ? OB.sfx.capture : OB.sfx.right)();
+        board.marks = {};
         board.setGame(game, { lastMove: m, animate: board.dragged ? null : m });
         board.setArrows([]);
         board.mark(m.to, 'good', 600);
@@ -309,7 +444,6 @@
         board.mark(m.from, 'alt', 700);
         if (mode !== 'time') feed.shift();
         say('Also in your repertoire', `${m.san} is prepared too, but this line goes another way. Try again.`, 'alt');
-        board.setArrows(mode === 'learn' ? [{ from: node.from, to: node.to, kind: 'learn' }] : []);
         return false;
       }
       OB.sfx.wrong();
@@ -326,17 +460,26 @@
         return false;
       }
       feed.shift();
-      if (wrongHere >= 2 || mode === 'learn') {
+      if (wrongHere >= 2) {
         board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
-        say(`${esc(m.san)} isn't in your repertoire`, `The move here is ${node.san}. Play it to continue.`, 'bad');
+        say(`${esc(m.san)} isn't the move`, `The move here is ${node.san}. Play it to continue.`, 'bad');
+      } else if (mode === 'learn') {
+        board.mark(node.from, 'hint'); // learning: one miss shows which piece moves
+        say(`${esc(m.san)} isn't the move`, `Hint: move the highlighted ${OB.pieceNames[game.get(node.from)[1]]}.`, 'bad');
       } else {
-        say(`${esc(m.san)} isn't in your repertoire`, 'Try again. Press Hint if you are stuck.', 'bad');
+        say(`${esc(m.san)} isn't the move`, 'Try again. Press Hint if you are stuck.', 'bad');
       }
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       return false;
     }
 
     function hint() {
+      if (mode === 'arena') {
+        if (done || !A.node || !yourTurn()) return;
+        hints++;
+        board.setArrows(A.node.children.map(c => ({ from: c.from, to: c.to, kind: 'hint' })));
+        return;
+      }
       if (done || S.over || !line || idx >= line.length || !yourTurn()) return;
       const node = line[idx];
       hints++;

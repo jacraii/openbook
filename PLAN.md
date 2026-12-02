@@ -21,6 +21,6 @@ with no subscription, no account, and no copied logos, text, art or courses.
 ## Phases (one at a time)
 1. **Core** (done): rules engine (tested with perft), board, PGN import, starter courses, Learn, Practice (FSRS), backup.
 2. **Modes** (done): Drill, Time trial, Puzzles, trap pack, 13 openings, opening of the day, Board style.
-3. **Builder**: build a course by playing moves on the board and typing notes; PGN export.
-4. **Lichess**: import a study, coverage score, Arena mode against real-player moves.
+3. **Builder** (done): build a course by playing moves on the board and typing notes; PGN export.
+4. **Lichess** (done, needs a Lichess sign-in): import a study, coverage score, Arena mode against real-player moves.
 5. **Polish**: offline (PWA), sounds, keyboard shortcuts, hosting on GitHub Pages.

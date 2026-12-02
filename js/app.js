@@ -75,6 +75,11 @@
           <div class="stat"><b>${streak}</b><span>day streak</span></div>
         </div>
       </section>
+      <section class="meme" aria-label="Before and after">
+        <figure>${OB.face('cry')}<figcaption>Me playing random moves by move 5</figcaption></figure>
+        <span class="meme-arrow" aria-hidden="true">→</span>
+        <figure>${OB.face('shades')}<figcaption>Me after 10 minutes of OpenBook a day</figcaption></figure>
+      </section>
       ${otd.c ? `
       <a class="otd ${otd.c.color}" href="#/course/${otd.c.id}">
         <div class="otd-tag">Day ${otd.n} · opening of the day</div>
@@ -114,6 +119,16 @@
           <a class="mode-card" href="#/train/${c.id}/drill"><b>Drill</b><span>Random lines, no help. Best streak: ${OB.store.best(c.id, 'drill')}</span></a>
           <a class="mode-card" href="#/train/${c.id}/time"><b>Time trial</b><span>60 seconds. Best: ${OB.store.best(c.id, 'time')} points</span></a>
           <a class="mode-card" href="#/train/${c.id}/puzzles"><b>Puzzles</b><span>Jump in mid-line. Best: ${OB.store.best(c.id, 'puzzles')}/10</span></a>
+          <a class="mode-card" href="#/train/${c.id}/arena"><b>Arena</b><span>Real Lichess players' moves. Rating: ${((OB.store.data.arena || {})[c.id]) || 1000}</span></a>
+        </div>
+        <div class="panel coverage" id="coverage">
+          <h3>Coverage</h3>
+          <p>How often a real opponent stays inside this course until your preparation runs out, and which of their moves you haven't prepared for. Uses the Lichess games database at the rating you pick.</p>
+          <div class="row-btns">
+            <label class="rating-pick">Opponent rating <select id="cov-rating">${[1000, 1200, 1400, 1600, 1800, 2000, 2200].map(r => `<option ${r === 1400 ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+            <button class="btn ghost" id="cov-run">${OB.lichess.token() ? 'Check coverage' : 'Connect Lichess to check'}</button>
+          </div>
+          <div id="cov-out"></div>
         </div>
         ${c.errors.length ? `<div class="warn">${c.errors.map(esc).join('<br>')}</div>` : ''}
         <h2 class="section">${c.lines.length} lines</h2>
@@ -129,6 +144,26 @@
           ${c.custom ? '<button class="btn danger" id="del">Delete course</button>' : ''}
         </div>
       </div>`;
+    view.querySelector('#cov-run').onclick = async () => {
+      if (!OB.lichess.token()) { OB.lichess.login().catch(e => toast(e.message, 'bad')); return; }
+      const out = view.querySelector('#cov-out');
+      const btn = view.querySelector('#cov-run');
+      const rating = +view.querySelector('#cov-rating').value;
+      btn.disabled = true;
+      out.innerHTML = '<p class="muted-line">Asking Lichess about each position…</p>';
+      try {
+        const { score, gaps } = await OB.lichess.coverage(c, rating, n => { out.innerHTML = `<p class="muted-line">Checked ${n} positions…</p>`; });
+        const pct = Math.round(score * 100);
+        out.innerHTML = `
+          <div class="cov-score"><b>${pct}%</b><span>of ${rating}-rated games stay in your course until your prep ends</span></div>
+          ${gaps.length ? `<h4>Biggest gaps</h4><ol class="gaps">${gaps.map(g => `<li><span class="ln-moves">${esc(g.path.length ? OB.pgn.lineText(g.path) : 'Start')} → <b>${esc(g.san)}</b></span><span class="tag due">${Math.round(g.share * 100)}% here · ${(g.reach * 100).toFixed(1)}% of games</span></li>`).join('')}</ol>
+          <p class="muted-line">Add answers to these with <a href="#/edit/${c.id}">${c.custom ? 'Edit' : 'Copy and edit'}</a>.</p>` : '<p>No big gaps. Nice.</p>'}`;
+      } catch (e) {
+        out.innerHTML = `<p class="bad-line">${esc(e.message)}</p>`;
+      } finally {
+        btn.disabled = false;
+      }
+    };
     view.querySelector('#pgn').onclick = () => download(`${slug(c.name)}.pgn`, OB.pgn.write(c.root, { Event: c.name }), 'application/x-chess-pgn');
     view.querySelector('#reset').onclick = () => {
       if (confirm(`Reset your progress on ${c.name}? Every line goes back to "new".`)) { OB.store.resetProgress(c.id); coursePage(id); toast('Progress reset'); }
@@ -162,7 +197,12 @@
             <label class="file-btn btn ghost">Open .pgn file<input type="file" id="file" accept=".pgn,.txt" hidden></label>
             <div class="study"><input id="study" placeholder="Lichess study link"><button type="button" class="btn ghost" id="fetch">Import study</button></div>
           </div>
-          <label>PGN<textarea name="pgn" id="pgn" rows="12" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4 {Aim at f7.} (3. Bb5 a6) *">${esc(start.pgn)}</textarea></label>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab on" data-tab="board" role="tab">Build on the board</button>
+            <button type="button" class="tab" data-tab="text" role="tab">PGN text</button>
+          </div>
+          <div id="builder"></div>
+          <label id="pgn-wrap" hidden>PGN<textarea name="pgn" id="pgn" rows="12" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4 {Aim at f7.} (3. Bb5 a6) *">${esc(start.pgn)}</textarea></label>
           <div id="check" class="check"></div>
           <div class="row-btns"><button class="btn primary" type="submit">Save course</button></div>
         </form>
@@ -184,10 +224,23 @@
     f.pgn.addEventListener('input', check);
     f.addEventListener('change', check);
     check();
+    // board builder <-> PGN text tabs (both edit the same PGN)
+    const builder = OB.builder.mount(view.querySelector('#builder'), f.pgn, () => f.color.value);
+    view.querySelectorAll('.tab').forEach(t => {
+      t.onclick = () => {
+        view.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+        const board = t.dataset.tab === 'board';
+        view.querySelector('#builder').hidden = !board;
+        view.querySelector('#pgn-wrap').hidden = board;
+        if (board) builder.reload();
+      };
+    });
+    f.querySelectorAll('input[name=color]').forEach(r => r.addEventListener('change', () => builder.setOrientation(f.color.value)));
+    const reloadIfBoard = () => { if (!view.querySelector('#builder').hidden) builder.reload(); };
     view.querySelector('#file').onchange = async e => {
       const file = e.target.files[0];
       if (!file) return;
-      f.pgn.value = await file.text();
+      f.pgn.value = await file.text(); reloadIfBoard();
       if (!f.name.value) f.name.value = file.name.replace(/\.\w+$/, '');
       check();
     };
@@ -199,7 +252,7 @@
       try {
         const res = await fetch(`https://lichess.org/api/study/${m[1]}.pgn?comments=true&variations=true&clocks=false`);
         if (!res.ok) throw new Error(res.status === 404 ? 'Study not found. Is it public?' : 'Lichess said ' + res.status);
-        f.pgn.value = await res.text();
+        f.pgn.value = await res.text(); reloadIfBoard();
         const ev = /\[StudyName "([^"]*)"/.exec(f.pgn.value) || /\[Event "([^":]*)/.exec(f.pgn.value);
         if (!f.name.value && ev) f.name.value = ev[1].trim();
         check();
@@ -237,6 +290,13 @@
           </div>
         </div>
         <div class="panel">
+          <h3>Lichess</h3>
+          <p>Arena and coverage use the Lichess games database, which needs a free Lichess account. OpenBook asks for no permissions: it can't play, post or see anything private. The sign-in is saved only in this browser.</p>
+          ${OB.lichess.token()
+            ? `<p>Connected${(OB.lichess.account() || {}).username ? ' as <b>' + esc(OB.lichess.account().username) + '</b>' : ''}.</p><button class="btn ghost" id="li-out">Disconnect</button>`
+            : '<button class="btn primary" id="li-in">Connect Lichess</button>'}
+        </div>
+        <div class="panel">
           <h3>Settings</h3>
           <label class="toggle"><input type="checkbox" id="sound" ${d.settings.sound ? 'checked' : ''}><span>Sound effects</span></label>
         </div>
@@ -258,6 +318,9 @@
         route();
       } catch (err) { toast(err.message, 'bad'); }
     };
+    const liIn = view.querySelector('#li-in'), liOut = view.querySelector('#li-out');
+    if (liIn) liIn.onclick = () => OB.lichess.login().catch(e => toast(e.message, 'bad'));
+    if (liOut) liOut.onclick = async () => { await OB.lichess.logout(); toast('Disconnected from Lichess'); dataPage(); };
     view.querySelector('#sound').onchange = e => { d.settings.sound = e.target.checked; OB.store.save(); };
     view.querySelector('#wipe').onclick = () => {
       if (confirm('Reset progress on every course? This cannot be undone (unless you have a backup).')) { OB.store.resetProgress(); toast('All progress reset'); }
@@ -299,4 +362,6 @@
   window.addEventListener('hashchange', route);
   document.getElementById('repo').href = REPO;
   route();
+  // coming back from "Sign in with Lichess"?
+  OB.lichess.finishLogin().then(r => { if (r) { toast(r.message, r.ok ? '' : 'bad'); route(); } }).catch(e => toast(e.message, 'bad'));
 })(window.OB = window.OB || {});

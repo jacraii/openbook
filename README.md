@@ -4,21 +4,26 @@ A free, open-source chess opening trainer. Build a repertoire, then drill it unt
 No account, no subscription, no tracking: your progress is saved in your own browser.
 
 ## What it does
-- **Learn**: walk through each line of a course. The trainer plays your opponent's moves, arrows show your move, and a note explains why.
+- **Learn**: walk through each line of a course. The trainer plays your opponent's moves and you find yours: nothing is shown in advance. Miss once and the piece lights up, miss twice and you get the arrow. After each move, a note explains why it's good.
 - **Practice**: spaced repetition (the FSRS algorithm) brings each line back right before you would forget it. Lines you know come back rarely; shaky lines come back soon.
 - **Drill**: random lines with no help. Keep a perfect-line streak alive.
 - **Time trial**: 60 seconds, a point per correct move, and a wrong move costs 5 seconds.
 - **Puzzles**: jump into the middle of a line and finish it. 10 per round.
 - **Trap pack**: 9 famous traps to spring on your friends, from Légal's Mate to the Lasker Trap's knight underpromotion.
 - **Opening of the day**: a daily series through every opening, plus a "what it says about you" line for each.
-- **Two styles**: *Board* (cream and wood, outlined captions, sticker cards) and *Neon* (night city). Switch in the header.
+- **Arena**: your opponent plays the moves real Lichess players at your rating play. When they leave your course, you see which move it was and how often it's played. Each course keeps its own Arena rating.
+- **Coverage**: how often real opponents stay inside your course, and the biggest gaps to fix.
+- **Board builder**: build a course by playing moves on a board, with a note on any move. It edits the same PGN as the text box.
+- **Two styles**: *Board* (cream and wood, outlined captions, sticker cards, meme-guy reactions) and *Neon* (night city). Switch in the header.
 - **Wrong moves are caught**: play something outside your repertoire and you're told, with a hint (first the piece, then the arrow) if you need it. A move that's in your repertoire but belongs to a different line is pointed out, not punished.
 - **Your own courses**: paste a PGN (with variations and `{notes}`), open a `.pgn` file, or import a public Lichess study. Illegal moves are reported with where they happened.
-- **13 opening courses**: Italian, London, Scotch, Vienna, Ruy Lopez, King's Gambit and English for White; Caro-Kann, Queen's Gambit Declined, Sicilian Dragon, French, Scandinavian and King's Indian for Black.
+- **13 opening courses, 109 lines**: Italian, London, Scotch, Vienna, Ruy Lopez, King's Gambit and English for White; Caro-Kann, Queen's Gambit Declined, Sicilian Dragon, French, Scandinavian and King's Indian for Black.
 - **Backup**: download all your progress as one file and restore it on another device. Download any course as PGN.
 - Works on phone and laptop: click-to-move or drag, keyboard shortcuts (H hint, R restart, F flip, Enter next line).
 
-Coming next (see [PLAN.md](PLAN.md)): a move-by-move course builder, coverage scores and an Arena mode using real games from the Lichess opening explorer, and offline support.
+Arena and coverage use the [Lichess opening explorer](https://lichess.org/api#tag/Opening-Explorer), which needs a free Lichess account. OpenBook signs in with "Sign in with Lichess" (OAuth with PKCE, no server, no permissions requested), and the token stays in your browser.
+
+Coming next (see [PLAN.md](PLAN.md)): offline support and hosting.
 
 ## Run it
 It's plain HTML, CSS and JavaScript with no build step.
@@ -46,7 +51,11 @@ node tests/pgn.test.js
 | `js/courses.js`, `js/courses-more.js` | The opening courses, written as PGN |
 | `js/traps.js` | The trap pack |
 | `js/board.js` | The board: click/drag moves, arrows, highlights, promotion picker |
-| `js/trainer.js` | All game modes: Learn, Practice, Drill, Time trial, Puzzles |
+| `js/trainer.js` | All game modes: Learn, Practice, Drill, Time trial, Puzzles, Arena |
+| `js/lichess.js` | Sign in with Lichess, opening explorer, coverage |
+| `js/builder.js` | Board builder for courses |
+| `js/faces.js` | The meme-guy reaction drawings (original SVG) |
+| `js/courses-extra.js` | Extra lines merged into every course |
 | `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
 | `js/store.js` | Saving to localStorage, backup, sound effects |
 | `js/app.js` | Pages and routing |
@@ -57,7 +66,8 @@ Pull requests are welcome. Good first contributions:
 - Fix a bug or polish the design. Open an issue first for big changes.
 
 ## Credits
-- Chess rules engine, board and piece artwork: written for this project, MIT licensed.
+- Chess rules engine, board, piece artwork and the meme-guy doodles: drawn and written for this project, MIT licensed.
+- Real-player move data: the [Lichess opening explorer](https://lichess.org) (free and open source).
 - Spaced repetition: the [FSRS algorithm](https://github.com/open-spaced-repetition/fsrs4anki) by the Open Spaced Repetition project (v4.5 formulas and default weights).
 - Opening moves are standard chess theory; the notes in the starter courses were written for OpenBook.
 
