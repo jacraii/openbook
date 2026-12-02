@@ -65,6 +65,8 @@ node tests/pgn.test.js
 | `js/faces.js` | Picks the Wojak meme image for each coach mood |
 | `js/courses-extra.js` | Full mastery lines for the first 13 courses |
 | `js/courses-pack2.js` | Counter courses and 14 more openings |
+| `js/courses-pack3.js`, `courses-pack4.js`, `courses-pack5.js` | More openings and traps (pack 5: Budapest, Benko, Sveshnikov, Modern, Queen's Indian, Grand Prix, Bird, Stonewall) |
+| `js/courses-deep.js`, `courses-deep2.js` | Extra Essentials lines and known mistakes for existing courses |
 | `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
 | `js/store.js` | Saving to localStorage, backup, sound effects |
 | `js/app.js` | Pages and routing |
