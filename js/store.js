@@ -12,9 +12,36 @@
     days: {}, // 'YYYY-MM-DD' -> moves played that day (for the streak)
   });
 
+  // Rebuild stored data with safe types only (used for backups and for whatever is in localStorage).
+  const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+  const num = v => (Number.isFinite(+v) ? +v : 0);
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  function sanitize(inc) {
+    const out = fresh();
+    for (const [k, c] of Object.entries(obj(inc.courses))) {
+      if (!ID.test(k) || !c || typeof c.pgn !== 'string') continue;
+      out.courses[k] = { id: k, name: String(c.name || 'My course').slice(0, 60), color: c.color === 'b' ? 'b' : 'w', blurb: String(c.blurb || '').slice(0, 140), pgn: c.pgn.slice(0, 500000), created: num(c.created), custom: true };
+    }
+    for (const [id, cards] of Object.entries(obj(inc.cards))) {
+      if (!ID.test(id)) continue;
+      out.cards[id] = {};
+      for (const [key, c] of Object.entries(obj(cards))) {
+        if (!c || typeof key !== 'string' || key.length > 2000) continue;
+        out.cards[id][key] = { S: num(c.S), D: num(c.D), due: num(c.due), reps: num(c.reps), lapses: num(c.lapses), last: num(c.last) };
+      }
+    }
+    for (const [id, b] of Object.entries(obj(inc.best))) if (ID.test(id)) { out.best = out.best || {}; out.best[id] = {}; for (const [m, v] of Object.entries(obj(b))) if (/^[a-z]{1,12}$/.test(m)) out.best[id][m] = num(v); }
+    for (const [id, v] of Object.entries(obj(inc.arena))) if (ID.test(id)) { out.arena = out.arena || {}; out.arena[id] = Math.max(100, Math.min(3500, Math.round(num(v)) || 1000)); }
+    for (const [id, v] of Object.entries(obj(inc.depth))) if (ID.test(id)) { out.depth = out.depth || {}; out.depth[id] = v === 'full' ? 'full' : 'essentials'; }
+    for (const [d, v] of Object.entries(obj(inc.days))) if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.days[d] = num(v);
+    const st = obj(inc.settings);
+    out.settings = { sound: st.sound !== false, theme: st.theme === 'board' ? 'board' : 'night' };
+    return out;
+  }
+
   let data;
   try {
-    data = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+    data = sanitize(JSON.parse(localStorage.getItem(KEY) || '{}'));
   } catch (e) {
     data = fresh();
   }
@@ -109,10 +136,9 @@
     resetProgress(id) { if (id) delete data.cards[id]; else data.cards = {}; save(); },
     exportJson() { return JSON.stringify({ app: 'openbook', exported: new Date().toISOString(), ...data }, null, 2); },
     importJson(text) {
-      const incoming = JSON.parse(text);
-      if (incoming.app !== 'openbook' || !incoming.cards) throw new Error("That file isn't an OpenBook backup.");
-      delete incoming.app; delete incoming.exported;
-      data = Object.assign(fresh(), incoming);
+      const inc = JSON.parse(text);
+      if (!inc || inc.app !== 'openbook' || typeof inc.cards !== 'object') throw new Error("That file isn't an OpenBook backup.");
+      data = sanitize(inc);
       for (const k of Object.keys(parsed)) delete parsed[k];
       save();
     },

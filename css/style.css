@@ -578,3 +578,4 @@ input:focus, textarea:focus { outline: none; border-color: var(--brill); box-sha
   .meta { order: -2; }
   .hero-board { order: -1; max-width: 260px; }
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

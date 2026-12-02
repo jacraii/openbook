@@ -39,7 +39,7 @@
     root.innerHTML = `
       <div class="trainer mode-${mode}">
         <header class="t-head">
-          <a class="icon-btn" href="#/course/${course.id}" aria-label="Back to course">←</a>
+          <a class="icon-btn" href="#/course/${esc(course.id)}" aria-label="Back to course">←</a>
           <div class="t-title"><h2>${esc(course.name)}</h2><span id="sub">${cur.name} · ${sub[mode]}</span></div>
           <div class="hud" id="hud" hidden></div>
         </header>
@@ -50,7 +50,7 @@
         <aside class="t-panel">
           <div class="coach">
             <div class="coach-face" id="coach-face">${OB.face('calm')}</div>
-            <div class="feed" id="feed" aria-live="polite"></div>
+            <div class="feed" id="feed"></div><div class="sr-only" id="sr" aria-live="polite"></div>
           </div>
           <div class="t-result" id="result" hidden></div>
           <div class="t-actions">
@@ -143,6 +143,7 @@
       feed = feed.slice(-3);
       const n = feed.length;
       $('#feed').innerHTML = feed.map((f, i) => `<div class="note ${f.kind} ${i < n - 1 ? 'old' : ''}"><div class="note-label">${f.label}</div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</div>`).join('');
+      $('#sr').textContent = (label.replace(/<[^>]+>/g, '') + '. ' + (text || '')).trim();
     }
     // replace the newest bubble (e.g. "Your move." becomes "Book move.")
     function unsay() { feed.pop(); }
@@ -183,11 +184,13 @@
     }
 
     // ---------- arena: real-player replies from the Lichess explorer ----------
-    const A = { node: null, rating: 1000, busy: false };
+    const A = { node: null, rating: 1000, gen: 0 };
     function arenaRating() { return ((OB.store.data.arena || {})[course.id]) || 1000; }
     function setArenaRating(r) { OB.store.data.arena = OB.store.data.arena || {}; OB.store.data.arena[course.id] = r; OB.store.save(); }
 
     function arenaStart() {
+      A.gen++;
+      clearTimeout(timer);
       board.movable = null;
       game = new Game(course.root.fen);
       board.setGame(game);
@@ -208,12 +211,13 @@
       r.hidden = true;
       A.node = course.root;
       mistakes = 0; hints = 0; wrongHere = 0; done = false;
-      say(`Arena · rated ${A.rating}`, `Opponents play like real ${OB.lichess.nearestRating(A.rating)}-rated players. Stay in your repertoire as long as you can.`, 'info');
-      arenaStep();
+      const band = OB.lichess.nearestRating(A.rating);
+      say(`Arena · rated ${A.rating}`, `Opponents play like real ${band ? band + '-rated' : 'under-1000'} players. Stay in your repertoire as long as you can.`, 'info');
+      arenaStep(A.gen);
     }
 
-    async function arenaStep() {
-      if (done) return;
+    async function arenaStep(g) {
+      if (g !== A.gen || done) return;
       const node = A.node;
       if (!node.children.length) return arenaEnd('prep');
       if (game.turn() === course.color) {
@@ -231,7 +235,7 @@
         if (e.needsLogin) arenaStart();
         return;
       }
-      if (done) return;
+      if (g !== A.gen || done) return;
       if (!ex.total || !ex.moves.length) return arenaEnd('nogames');
       const pick = OB.lichess.pickWeighted(ex.moves);
       const m = game.move(pick.san);
@@ -243,7 +247,7 @@
       if (!child) return arenaEnd('gap', pick);
       A.node = child;
       say(`They play ${esc(OB.pgn.moveLabel(child))}`, `${Math.round(pick.share * 100)}% of players pick this here.`);
-      setTimeout(arenaStep, 350);
+      timer = setTimeout(() => arenaStep(g), 350);
     }
 
     function renderArenaMoves() {
@@ -266,7 +270,7 @@
         unsay();
         say(`Book move. ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
         inARow++; setMood(inARow >= 3 ? 'smug' : 'happy');
-        setTimeout(arenaStep, 250);
+        timer = setTimeout(() => arenaStep(A.gen), 250);
         return true;
       }
       OB.sfx.wrong();
@@ -310,6 +314,7 @@
 
     // ---------- starting a session ----------
     function start(early) {
+      clearTimeout(timer);
       if (mode === 'arena') return arenaStart();
       queue = buildQueue(early);
       qi = 0;
@@ -453,8 +458,11 @@
       if (!yourTurn()) {
         board.movable = null;
         const delay = mode === 'time' ? 160 : idx === 0 ? 450 : 550;
+        const g0 = game;
         timer = setTimeout(() => {
+          if (game !== g0 || done) return; // the position changed (restart, new line): drop this reply
           const m = game.move(node.san);
+          if (!m) return;
           idx++;
           (m.captured ? OB.sfx.capture : OB.sfx.move)();
           board.setGame(game, { lastMove: m, animate: m });
@@ -553,7 +561,7 @@
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       if (board.arrows.length) return;
       // first show which piece moves, then (second press) the full arrow
-      if (!board.marks[node.from]) board.mark(node.from, 'hint');
+      if (board.marks[node.from] !== 'hint') board.mark(node.from, 'hint');
       else board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
     }
 
@@ -656,7 +664,7 @@
     document.addEventListener('keydown', keys);
 
     start(false);
-    return () => { clearTimeout(timer); clearInterval(S.clock); document.removeEventListener('keydown', keys); };
+    return () => { A.gen++; done = true; clearTimeout(timer); clearInterval(S.clock); document.removeEventListener('keydown', keys); board.destroy(); };
   }
 
   OB.trainer = { mount, MODES };

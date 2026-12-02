@@ -31,8 +31,12 @@
         this.sqLayer.appendChild(d);
       }
       this.el.addEventListener('pointerdown', e => this.down(e));
-      window.addEventListener('pointermove', e => this.moveDrag(e));
-      window.addEventListener('pointerup', e => this.up(e));
+      this._onMove = e => this.moveDrag(e);
+      this._onUp = e => this.up(e);
+      this._onCancel = () => { if (this.drag) { this.drag = null; this.render(); } };
+      window.addEventListener('pointermove', this._onMove);
+      window.addEventListener('pointerup', this._onUp);
+      window.addEventListener('pointercancel', this._onCancel);
       this.el.addEventListener('contextmenu', e => e.preventDefault());
     }
 
@@ -43,7 +47,21 @@
       return [c & 7, c >> 3];
     }
 
+    destroy() {
+      window.removeEventListener('pointermove', this._onMove);
+      window.removeEventListener('pointerup', this._onUp);
+      window.removeEventListener('pointercancel', this._onCancel);
+      this.cancelPromotion();
+    }
+
+    cancelPromotion() {
+      if (!this.promoLayer.hidden) { this.promoLayer.hidden = true; if (this._promoResolve) this._promoResolve(null); }
+      this._promoResolve = null;
+    }
+
     setGame(game, { lastMove = null, animate = null } = {}) {
+      this.cancelPromotion();
+      this.drag = null;
       this.game = game;
       this.lastMove = lastMove;
       this.selected = -1;
@@ -227,6 +245,7 @@
 
     askPromotion(color, to) {
       return new Promise(resolve => {
+        this._promoResolve = resolve;
         const [x] = this.sqToXY(to);
         this.promoLayer.innerHTML = '';
         this.promoLayer.style.left = `${x * 12.5}%`;

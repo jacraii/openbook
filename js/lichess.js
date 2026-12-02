@@ -7,7 +7,7 @@
   const EXPLORER = 'https://explorer.lichess.ovh/lichess';
   const CLIENT_ID = 'openbook-trainer';
   const KEY = 'openbook.lichess';
-  const RATINGS = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+  const RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]; // the explorer's rating groups
 
   const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const redirectUri = () => location.origin + location.pathname;
@@ -100,12 +100,16 @@
   async function coverage(course, rating, onProgress) {
     const gaps = [];
     let done = 0;
+    const inDepth = new Set();
+    for (const l of course.lines) for (const n of l) inDepth.add(n);
+    const kids = node => node.children.filter(c => inDepth.has(c));
     async function cov(node, reach, path) {
       const turn = OB.chess.parseFen(node.fen).turn;
-      if (!node.children.length) return 1;
+      const ch = kids(node);
+      if (!ch.length) return 1;
       if (turn === course.color) {
         // your move: follow your main choice
-        return cov(node.children[0], reach, path.concat(node.children[0]));
+        return cov(ch[0], reach, path.concat(ch[0]));
       }
       const ex = await OB.lichess.explore(node.fen, rating);
       done++;
@@ -113,13 +117,11 @@
       if (!ex.total) return 1;
       let sum = 0;
       for (const m of ex.moves) {
-        const child = node.children.find(c => c.san === m.san);
+        const child = ch.find(c => c.san === m.san);
         if (child) sum += m.share * await cov(child, reach * m.share, path.concat(child));
         else if (m.share >= 0.03) gaps.push({ path, san: m.san, share: m.share, reach: reach * m.share });
       }
-      // moves too rare to be listed count as covered
-      const listed = ex.moves.reduce((s, m) => s + m.share, 0);
-      return sum + Math.max(0, 1 - listed);
+      return sum;
     }
     const score = await cov(course.root, 1, []);
     gaps.sort((a, b) => b.reach - a.reach);

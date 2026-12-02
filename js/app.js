@@ -140,16 +140,16 @@
         <div class="pickup-row">${started.slice(0, 4).map(x => card(x.c, true)).join('')}</div>
       </section>` : ''}
       <section class="openings" id="openings">
-        <div class="filters" role="tablist" aria-label="Filter openings">
+        <div class="filters" role="group" aria-label="Filter openings">
           ${[['all', 'All'], ['w', 'Play as White'], ['b', 'Play as Black'], ['trap', 'Traps'], ['mine', 'Mine']].map(([k, n]) =>
-            `<button type="button" class="fchip ${filter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('')}
+            `<button type="button" class="fchip ${filter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}
           <input class="search" id="search" type="search" placeholder="Search openings" value="${esc(search)}" aria-label="Search openings">
         </div>
         <div class="grid" id="grid"></div>
       </section>`;
     renderGrid();
     view.querySelectorAll('.fchip').forEach(b => {
-      b.onclick = () => { filter = b.dataset.f; view.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x === b)); renderGrid(); };
+      b.onclick = () => { filter = b.dataset.f; view.querySelectorAll('.fchip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); renderGrid(); };
     });
     view.querySelector('#search').oninput = e => { search = e.target.value; renderGrid(); };
     const pick = view.querySelector('a[href="#openings"]');
@@ -414,7 +414,8 @@
   function route() {
     cleanup();
     cleanup = () => {};
-    const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+    let parts;
+    try { parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); } catch (e) { parts = ['']; }
     if (parts[0] === 'openings') { parts[0] = ''; }
     document.body.dataset.page = parts[0] || 'home';
     window.scrollTo(0, 0);
@@ -449,7 +450,9 @@
 
   window.addEventListener('hashchange', route);
   document.getElementById('repo').href = REPO;
-  route();
-  // coming back from "Sign in with Lichess"?
-  OB.lichess.finishLogin().then(r => { if (r) { toast(r.message, r.ok ? '' : 'bad'); route(); } }).catch(e => toast(e.message, 'bad'));
+  // coming back from "Sign in with Lichess"? Finish that first, then draw the page the user was on.
+  OB.lichess.finishLogin()
+    .then(r => { if (r) toast(r.message, r.ok ? '' : 'bad'); })
+    .catch(e => toast(e.message, 'bad'))
+    .finally(route);
 })(window.OB = window.OB || {});

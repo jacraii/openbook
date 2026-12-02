@@ -47,7 +47,9 @@
         try { fen = OB.chess.toFen(parseFen(headers.FEN)); } catch (e) { errors.push(`Game ${games}: bad FEN header`); skip = true; return; }
       }
       if (!root) root = makeNode(null, { fen });
-      else if (posKey(parseFen(fen)) !== posKey(parseFen(root.fen))) {
+      else if (posKey(parseFen(fen)) !== posKey(parseFen(root.fen)) && !root.children.length) {
+        root = makeNode(null, { fen }); // earlier games had no moves: start the tree from this one instead
+      } else if (posKey(parseFen(fen)) !== posKey(parseFen(root.fen))) {
         errors.push(`Game ${games} starts from a different position, so it was skipped.`);
         skip = true;
         return;
@@ -60,11 +62,11 @@
       if (tok[0] === '[' && /^\[\s*\w+\s+"/.test(tok)) {
         if (started) endGame();
         const m = /^\[\s*(\w+)\s+"((?:[^"\\]|\\.)*)"/.exec(tok);
-        headers[m[1]] = m[2].replace(/\\"/g, '"');
+        headers[m[1]] = m[2].replace(/\\(["\\])/g, '$1');
         continue;
       }
       if (RESULT.test(tok)) { if (started) endGame(); continue; }
-      if (tok[0] === ';' || /^\$\d+$/.test(tok) || /^\d+\.(\.\.)?$/.test(tok)) continue;
+      if (tok[0] === ';' || /^\$\d+$/.test(tok) || /^\d+\.(\.\.)?$/.test(tok) || /^e\.p\.?$/i.test(tok)) continue;
       if (!started) startGame();
       if (skip) {
         // after an illegal move: skip to the end of that variation (or of the game, on the main line)
@@ -170,7 +172,7 @@
       return parts.join(' ');
     };
     const head = Object.entries({ Event: 'OpenBook repertoire', ...headers })
-      .map(([k, v]) => `[${k} "${String(v).replace(/"/g, '\\"')}"]`);
+      .map(([k, v]) => `[${k} "${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`);
     if (root.fen !== START && !headers.FEN) head.push(`[SetUp "1"]`, `[FEN "${root.fen}"]`);
     const body = (root.comment ? `{${esc(root.comment)}} ` : '') + line(root);
     return head.join('\n') + '\n\n' + body + ' *\n';

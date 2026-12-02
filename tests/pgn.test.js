@@ -37,6 +37,22 @@ const m = parse('[Event "a"]\n1. e4 {center [%cal Ge2e4]} e5 *\n\n[Event "b"]\n1
 if (lines(m.root).length !== 2) fail('merge games');
 if (m.root.children[0].comment !== 'center' || m.root.children[0].arrows[0] !== 'e2e4') fail('comment/arrows');
 
+// a backslash in a course name must survive write -> parse
+const bs = parse(write(parse('1. e4 e5 *').root, { Event: 'my \\ course\\' }));
+if (bs.errors.length || lines(bs.root).length !== 1 || bs.headers.Event !== 'my \\ course\\') fail('backslash in header: ' + JSON.stringify(bs.headers) + ' ' + bs.errors.join(','));
+// "e.p." annotations are skipped, not treated as moves
+const ep = parse('1. e4 d5 2. e5 f5 3. exf6 e.p. Nxf6 *');
+if (ep.errors.length || lines(ep.root)[0].length !== 6) fail('e.p. suffix: ' + ep.errors.join(','));
+// a study whose first chapter is only an intro from another position still imports
+const study = parse('[Event "Intro"]\n[FEN "8/8/8/4k3/8/8/8/4K3 w - - 0 1"]\n{Welcome!} *\n\n[Event "Ch 1"]\n1. e4 e5 *\n\n[Event "Ch 2"]\n1. e4 c5 *');
+if (study.errors.length || lines(study.root).length !== 2) fail('study with intro chapter: ' + study.errors.join(',') + ' lines ' + lines(study.root).length);
+// Essentials lines must still be whole lines once Full mastery lines are merged in
+for (const c of globalThis.OB.starterCourses) {
+  if (!c.mastery) continue;
+  const full = new Set(lines(parse(c.pgn + '\n\n' + c.mastery).root).map(lineKey));
+  for (const k of lines(parse(c.pgn).root).map(lineKey)) if (!full.has(k)) fail(`${c.id}: essential line got extended by a mastery line: ${k}`);
+}
+
 console.log(`\n${ids.size} courses, ${essentials} essential / ${totalLines} full opening lines`);
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);
