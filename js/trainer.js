@@ -43,6 +43,7 @@
         <header class="t-head">
           <a class="icon-btn" href="#/course/${esc(course.id)}" aria-label="Back to course">←</a>
           <div class="t-title"><h2>${esc(course.name)}</h2><span id="sub">${cur.name} · ${sub[mode]}</span></div>
+          <div class="line-pick-wrap"><button class="line-pick" id="linepick" hidden aria-haspopup="true" aria-expanded="false"></button></div>
           <div class="hud" id="hud" hidden></div>
         </header>
         <div class="t-left">
@@ -151,6 +152,7 @@
     }).observe(resultEl, { childList: true });
     let game, line, idx, mistakes, hints, wrongHere, queue, qi, timer, done;
     let feed = [];
+    let view = null, liveMovable = null; // view: move number being looked at (null = the live position)
     // session scores for drill / time / puzzles
     const S = { streak: 0, score: 0, solved: 0, played: 0, clock: null, endsAt: 0, over: false };
 
@@ -193,7 +195,8 @@
       hud.hidden = false;
       const best = OB.store.best(course.id, mode);
       const flame = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z"/></svg>';
-      const bestTxt = best ? `<span class="hud-best">best ${best}</span>` : '';
+      const day = OB.store.bestToday(course.id, mode);
+      const bestTxt = (day ? `<span class="hud-best">today ${day}</span>` : '') + (best ? `<span class="hud-best">best ${best}</span>` : '');
       if (mode === 'drill') hud.innerHTML = `<span class="hud-main ${S.streak ? 'lit' : ''}">${flame}<b>${S.streak}</b> streak</span>${bestTxt}`;
       if (mode === 'puzzles') hud.innerHTML = `<span class="hud-main"><b>${S.solved}</b>/${PUZZLES_PER_ROUND} solved</span>${bestTxt}`;
       if (mode === 'time') {
@@ -258,9 +261,84 @@
     }
     function renderMoves() {
       renderRunbar();
-      const played = line.slice(0, idx);
-      $('#moves').innerHTML = played.map((n, i) => `<span class="chip ${i === idx - 1 ? 'cur' : ''}">${esc(OB.pgn.moveLabel(n))}</span>`).join('');
+      view = null;
+      paintMoves();
     }
+    function paintMoves() {
+      const played = line ? line.slice(0, idx) : [];
+      const at = view == null ? idx : view;
+      const nav = `<button class="nav-btn" data-nav="-1" aria-label="Previous move (left arrow)" ${at <= 0 ? 'disabled' : ''}>‹</button><button class="nav-btn" data-nav="1" aria-label="Next move (right arrow)" ${at >= idx ? 'disabled' : ''}>›</button>`;
+      $('#moves').innerHTML = nav + played.map((n, i) => `<button class="chip ${i === at - 1 ? 'cur' : ''} ${i >= at ? 'ahead' : ''}" data-k="${i + 1}">${esc(OB.pgn.moveLabel(n))}</button>`).join('')
+        + (view != null ? '<span class="chip viewing">Looking back · → to return</span>' : '');
+      const mv = $('#moves');
+      if (view == null) mv.scrollLeft = mv.scrollWidth; // phones: keep the newest move in sight
+    }
+    // look at an earlier position of this line (read-only); k = number of moves played
+    function navTo(k) {
+      if (mode === 'arena' || !line) return;
+      k = Math.max(0, Math.min(idx, k));
+      const lm = n => (n ? { from: line[n - 1].from, to: line[n - 1].to } : null);
+      if (k === idx) {
+        if (view == null) return;
+        view = null;
+        board.setGame(game, { lastMove: lm(idx) });
+        board.movable = liveMovable;
+      } else {
+        if (view == null) liveMovable = board.movable;
+        view = k;
+        board.setGame(new Game(k ? line[k - 1].fen : course.root.fen), { lastMove: lm(k) });
+        board.movable = null;
+        board.setArrows([]);
+      }
+      paintMoves();
+    }
+    $('#moves').onclick = e => {
+      const b = e.target.closest('[data-nav], [data-k]');
+      if (!b || mode === 'arena') return;
+      if (b.dataset.nav) navTo((view == null ? idx : view) + Number(b.dataset.nav));
+      else navTo(Number(b.dataset.k));
+    };
+
+    // "#3 ▾": which line this is, and a quick jump to any other
+    function renderLinePick() {
+      const btn = $('#linepick');
+      if (!btn) return;
+      const n = line && line.length ? course.lines.findIndex(l => lineKey(l) === lineKey(line)) : -1;
+      btn.hidden = n < 0 || !['learn', 'practice', 'drill'].includes(mode);
+      btn.innerHTML = `#<b>${n + 1}</b> <span class="lp-of">/ ${course.lines.length}</span> ▾`;
+      btn.title = `Line ${n + 1} of ${course.lines.length}: pick another`;
+    }
+    function closeLineMenu() {
+      const m = root.querySelector('.line-menu');
+      if (m) m.remove();
+      $('#linepick').setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', onDocLineMenu, true);
+    }
+    function onDocLineMenu(e) { if (!e.target.closest('.line-pick-wrap')) closeLineMenu(); }
+    $('#linepick').onclick = () => {
+      if (root.querySelector('.line-menu')) return closeLineMenu();
+      const cur = line ? lineKey(line) : '';
+      const go = mode === 'practice' ? 'practice' : 'learn';
+      const menu = document.createElement('div');
+      menu.className = 'line-menu';
+      menu.setAttribute('role', 'menu');
+      // every line starts the same way: show only where each one goes its own way
+      const all = course.lines;
+      let shared = 0;
+      while (all.length > 1 && all.every(l => l[shared] && l[shared].san === all[0][shared].san)) shared++;
+      menu.innerHTML = all.map((l, i) => {
+        const k = lineKey(l);
+        const from = Math.min(shared, l.length - 1);
+        const card = OB.store.card(course.id, k);
+        const tag = card ? (OB.srs.isDue(card) ? ['due', 'due'] : ['ok', '✓']) : ['new', 'new'];
+        return `<a role="menuitem" class="${k === cur ? 'on' : ''}" href="#/train/${course.id}/${go}/${encodeURIComponent(k)}"><b>#${i + 1}</b><span title="${esc(OB.pgn.lineText(l))}">${from ? '… ' : ''}${esc(OB.pgn.lineText(l.slice(from)))}</span><i class="tag ${tag[0]}">${tag[1]}</i></a>`;
+      }).join('');
+      $('.line-pick-wrap').appendChild(menu);
+      $('#linepick').setAttribute('aria-expanded', 'true');
+      const on = menu.querySelector('.on');
+      if (on) on.scrollIntoView({ block: 'center' });
+      setTimeout(() => document.addEventListener('click', onDocLineMenu, true), 0);
+    };
 
     // ---------- arena: real-player replies from the Lichess explorer ----------
     const A = { node: null, rating: 1000, gen: 0 };
@@ -400,7 +478,7 @@
       if (mode === 'arena') return arenaStart();
       queue = buildQueue(early);
       qi = 0;
-      Object.assign(S, { streak: 0, score: 0, solved: 0, played: 0, endsAt: 0, over: false });
+      Object.assign(S, { streak: 0, score: 0, solved: 0, played: 0, lines: 0, endsAt: 0, over: false });
       clearInterval(S.clock);
       renderProgress();
       renderHud();
@@ -436,7 +514,7 @@
       line = []; idx = 0; renderMoves();
       const r = $('#result');
       r.hidden = false;
-      r.innerHTML = `<div class="big">Time trial</div><p>${TIME_LIMIT} seconds. Each correct move scores a point. A wrong move costs 5 seconds. Lines come one after another.</p>
+      r.innerHTML = `<div class="big">Time trial</div><p>${TIME_LIMIT} seconds. Each correct move scores a point. A wrong move costs 3 seconds, every finished line gives you 3 back. Lines come one after another.</p>
         <button class="btn primary" id="go">Start <kbd>Enter</kbd></button>`;
       const go = r.querySelector('#go');
       go.focus();
@@ -460,12 +538,13 @@
       done = true;
       board.movable = null;
       const isBest = OB.store.setBest(course.id, 'time', S.score);
+      OB.store.setBestToday(course.id, 'time', S.score);
       renderHud();
       if (isBest && S.score > 0) { stamp('!!', 'brilliant'); OB.sfx.done(); } else OB.sfx.move();
       const r = $('#result');
       r.hidden = false;
       r.innerHTML = `<div class="big ${isBest && S.score ? 'ok' : 'mid'}" data-face="${isBest && S.score ? 'pointing' : 'doomer'}">${isBest && S.score ? 'New best!' : "Time's up"}</div>
-        <p>You scored <b>${S.score}</b> point${S.score === 1 ? '' : 's'}. Best: <b>${OB.store.best(course.id, 'time')}</b>.</p>
+        <p>You scored <b>${S.score}</b> point${S.score === 1 ? '' : 's'} in ${S.lines || 0} line${S.lines === 1 ? '' : 's'}. Today: <b>${OB.store.bestToday(course.id, 'time')}</b> · Best: <b>${OB.store.best(course.id, 'time')}</b>.</p>
         <div class="row-btns"><button class="btn primary" id="again">Play again <kbd>Enter</kbd></button></div>`;
       r.querySelector('#again').onclick = () => { r.hidden = true; start(false); };
       r.querySelector('#again').focus();
@@ -525,6 +604,7 @@
         : mode === 'practice' ? `Practice · line ${qi + 1} of ${queue.length}`
           : mode === 'drill' ? `Drill · line ${S.played + 1}` : '';
       if (label) say(label, mode === 'learn' && qi === 0 && !onlyLine ? course.root.comment : '', 'info');
+      renderLinePick();
       renderMoves();
       renderHud();
       step();
@@ -607,7 +687,7 @@
         board.mark(m.to, 'bad', 700);
         if (mode !== 'time') unsay();
         say(`${esc(m.san)}${known.mark || '?'} A classic mistake.`, (known.comment || 'People fall for this one all the time.') + ' Try again.', 'bad');
-        if (mode === 'time') { S.endsAt -= 5000; renderHud(); }
+        if (mode === 'time') { S.endsAt -= 3000; renderHud(); }
         if (wrongHere >= 2) board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
         if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); setMood('rage'); }
         return false;
@@ -628,10 +708,10 @@
       if (wrongHere === 1) mistakes++;
       board.mark(m.to, 'bad', 700);
       if (mode === 'time') {
-        S.endsAt -= 5000;
+        S.endsAt -= 3000;
         board.setArrows([{ from: node.from, to: node.to, kind: 'hint' }]);
         feed = [];
-        say(`−5s · ${esc(m.san)}?? The move is ${esc(node.san)}`, '', 'bad');
+        say(`−3s · ${esc(m.san)}?? The move is ${esc(node.san)}`, '', 'bad');
         renderHud();
         return false;
       }
@@ -686,7 +766,7 @@
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       // first press shows which piece moves; the button turns into Solve, which plays the move
       if ($('#hint').dataset.solve) {
-        if (mode === 'time') { S.endsAt -= 5000; S.score = Math.max(0, S.score - 1); renderHud(); } // Solve costs what it gives
+        if (mode === 'time') { S.endsAt -= 3000; S.score = Math.max(0, S.score - 1); renderHud(); } // Solve costs what it gives
         const mv = game.moves().find(x => x.san === node.san);
         if (mv) { board.dragged = false; userMove(mv); }
         return;
@@ -722,7 +802,12 @@
       board.movable = null;
       const clean = !mistakes && !hints;
       if (mode === 'time') {
-        // straight into the next line, no pause
+        // a finished line buys time; then straight into the next one
+        S.endsAt += 3000;
+        S.lines = (S.lines || 0) + 1;
+        feed = [];
+        say(`+3s · line ${S.lines} done`, '', 'good');
+        renderHud();
         timer = setTimeout(nextInQueue, 250);
         return;
       }
@@ -744,8 +829,9 @@
         S.played++;
         if (clean) S.streak++;
         const isBest = OB.store.setBest(course.id, 'drill', S.streak);
+        const isDay = OB.store.setBestToday(course.id, 'drill', S.streak);
         renderHud();
-        r.innerHTML = `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? (isBest && S.streak > 1 ? `New best: ${S.streak} in a row` : `${S.streak} in a row`) : "Streak's gone."}</div>
+        r.innerHTML = `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? (isBest && S.streak > 1 ? `New best: ${S.streak} in a row` : isDay && S.streak > 1 ? `Best today: ${S.streak} in a row` : `${S.streak} in a row`) : "Streak's gone."}</div>
           <p>${clean ? 'Clean line. Keep it going.' : 'Happens. Back to zero, go again.'}</p>
           <div class="row-btns"><button class="btn primary" id="next">Next line <kbd>Enter</kbd></button></div>`;
         const next = r.querySelector('#next');
@@ -805,7 +891,9 @@
       if (document.querySelector('dialog[open]')) return;
       if (e.target.closest && e.target.closest('input, textarea')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'h' || e.key === 'H') hint();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (mode !== 'arena' && line) { e.preventDefault(); navTo((view == null ? idx : view) + (e.key === 'ArrowLeft' ? -1 : 1)); } }
+      else if (e.key === 'Escape') closeLineMenu();
+      else if (e.key === 'h' || e.key === 'H') hint();
       else if (e.key === 'f' || e.key === 'F') flipBoard();
       else if (e.key === 'r' || e.key === 'R') start(false);
       else if (e.key === 'Enter') {
@@ -816,7 +904,7 @@
     document.addEventListener('keydown', keys);
 
     start(false);
-    return () => { A.gen++; done = true; clearTimeout(timer); clearInterval(S.clock); document.removeEventListener('keydown', keys); board.destroy(); };
+    return () => { A.gen++; done = true; clearTimeout(timer); clearInterval(S.clock); document.removeEventListener('keydown', keys); document.removeEventListener('click', onDocLineMenu, true); board.destroy(); };
   }
 
   OB.trainer = { mount, MODES };

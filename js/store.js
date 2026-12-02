@@ -31,6 +31,11 @@
       }
     }
     for (const [id, b] of Object.entries(obj(inc.best))) if (ID.test(id)) { out.best = out.best || {}; out.best[id] = {}; for (const [m, v] of Object.entries(obj(b))) if (/^[a-z]{1,12}$/.test(m)) out.best[id][m] = num(v); }
+    const bd = obj(inc.bestDay);
+    if (typeof bd.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bd.date)) {
+      out.bestDay = { date: bd.date, v: {} };
+      for (const [k, v] of Object.entries(obj(bd.v))) if (/^[a-z0-9][a-z0-9-]{0,63}:[a-z]{1,12}$/.test(k)) out.bestDay.v[k] = num(v);
+    }
     for (const [id, v] of Object.entries(obj(inc.arena))) if (ID.test(id)) { out.arena = out.arena || {}; out.arena[id] = Math.max(100, Math.min(3500, Math.round(num(v)) || 1000)); }
     for (const [id, v] of Object.entries(obj(inc.depth))) if (ID.test(id)) { out.depth = out.depth || {}; out.depth[id] = v === 'full' ? 'full' : 'essentials'; }
     for (const [d, v] of Object.entries(obj(inc.days))) if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.days[d] = num(v);
@@ -129,6 +134,14 @@
       data.best = data.best || {};
       const b = data.best[courseId] || (data.best[courseId] = {});
       if (score > (b[mode] || 0)) { b[mode] = score; save(); return true; }
+      return false;
+    },
+    // best score today (resets at midnight): drill streaks, time trial points
+    bestToday(courseId, mode) { const d = data.bestDay; return d && d.date === today() ? d.v[courseId + ':' + mode] || 0 : 0; },
+    setBestToday(courseId, mode, score) {
+      if (!data.bestDay || data.bestDay.date !== today()) data.bestDay = { date: today(), v: {} };
+      const k = courseId + ':' + mode;
+      if (score > (data.bestDay.v[k] || 0)) { data.bestDay.v[k] = score; save(); return true; }
       return false;
     },
     logMove() { const t = today(); data.days[t] = (data.days[t] || 0) + 1; save(); },

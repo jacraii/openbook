@@ -13,3 +13,4 @@ desktop.ini
 .claude/
 node_modules/
 notes/
+tools/.cache.json
