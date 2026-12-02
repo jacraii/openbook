@@ -44,7 +44,7 @@
           <div class="hud" id="hud" hidden></div>
         </header>
         <div class="t-left">
-          <div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div>
+          <div class="board-row"><div class="evalbar ${course.color}" id="evalbar" title="Engine evaluation (Lichess cloud)"><i></i><span>–</span></div><div class="board-frame"><div id="board"></div><div class="stamp" id="stamp"></div></div></div>
           <div class="t-moves" id="moves"></div>
         </div>
         <aside class="t-panel">
@@ -68,6 +68,24 @@
 
     const $ = sel => root.querySelector(sel);
     const board = new OB.Board($('#board'), { orientation: course.color, onMove: m => userMove(m) });
+    // eval bar: every position shown on the board gets a Lichess cloud evaluation
+    let evalSeq = 0;
+    const baseSetGame = board.setGame.bind(board);
+    board.setGame = (g, o) => { baseSetGame(g, o); if (g) showEval(g.fen()); };
+    function showEval(fen) {
+      const my = ++evalSeq;
+      OB.eval.get(fen).then(v => {
+        const el = $('#evalbar');
+        if (my !== evalSeq || !el) return;
+        const share = OB.eval.whiteShare(v);
+        el.querySelector('i').style.height = (course.color === 'w' ? share : 100 - share) + '%';
+        const mine = OB.eval.pawnsFor(v, course.color);
+        const span = el.querySelector('span');
+        span.textContent = OB.eval.label(v);
+        span.className = mine == null || mine >= 0 ? 'mine' : 'theirs';
+        el.setAttribute('aria-label', v ? `Eval ${OB.eval.label(v)} for ${(OB.eval.pawnsFor(v, 'w') >= 0) ? 'White' : 'Black'}` : 'No eval');
+      });
+    }
     // the coach's face follows what just happened
     let mood = 'calm', inARow = 0;
     function setMood(m) {
