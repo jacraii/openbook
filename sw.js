@@ -1,7 +1,7 @@
 // OpenBook service worker: makes the site work offline and installable.
 // Strategy: network first. Online, you always get the newest version (and it's saved for later);
 // offline, the saved copy is used. Only this site's own files are cached (never Lichess).
-const CACHE = 'openbook-v5';
+const CACHE = 'openbook-v6';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/theme-board.css',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
     try {
       // 'no-cache' asks the server if the file changed (a quick check), so updates show up right away
       const res = await fetch(e.request, { cache: 'no-cache' });
-      if (res.ok) cache.put(e.request, res.clone());
+      if (res.ok && !url.search.includes('code=')) cache.put(e.request, res.clone()).catch(() => {});
       return res;
     } catch (err) {
       const cached = await cache.match(e.request, { ignoreSearch: true });

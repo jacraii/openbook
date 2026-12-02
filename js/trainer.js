@@ -78,9 +78,15 @@
       const count = { w: { P: 0, N: 0, B: 0, R: 0, Q: 0 }, b: { P: 0, N: 0, B: 0, R: 0, Q: 0 } };
       for (const p of b) if (p && p[1] !== 'K') count[p[0]][p[1]]++;
       const start = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
-      const lost = c => Object.keys(start).flatMap(t => Array(Math.max(0, start[t] - count[c][t])).fill(t));
-      const val = c => lost(c).reduce((x, t) => x + VAL[t], 0);
-      const me = course.color, them = me === 'w' ? 'b' : 'w';
+      // a promoted pawn shows up as an extra piece, not as a lost pawn
+      const lost = c => {
+        const extra = ['N', 'B', 'R', 'Q'].reduce((x, t) => x + Math.max(0, count[c][t] - start[t]), 0);
+        const out = ['N', 'B', 'R', 'Q'].flatMap(t => Array(Math.max(0, start[t] - count[c][t])).fill(t));
+        return Array(Math.max(0, 8 - count[c].P - extra)).fill('P').concat(out);
+      };
+      const onBoard = c => Object.keys(VAL).reduce((x, t) => x + VAL[t] * count[c][t], 0);
+      const val = c => 39 - onBoard(c); // material missing compared with the start
+      const me = board.orientation, them = me === 'w' ? 'b' : 'w';
       const row = (taker, victim) => {
         const pcs = lost(victim);
         const diff = val(victim) - val(taker);
@@ -96,19 +102,34 @@
       h.dataset.solve = solve ? '1' : '';
       h.innerHTML = solve ? OB.ui.UI_ICON.check + 'Solve' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint';
     }
+    let lastEval = null;
     function showEval(fen) {
       const my = ++evalSeq;
-      OB.eval.get(fen).then(v => {
-        const el = $('#evalbar');
-        if (my !== evalSeq || !el) return;
-        const share = OB.eval.whiteShare(v);
-        el.querySelector('i').style.height = (course.color === 'w' ? share : 100 - share) + '%';
-        const mine = OB.eval.pawnsFor(v, course.color);
-        const span = el.querySelector('span');
-        span.textContent = OB.eval.label(v);
-        span.className = mine == null || mine >= 0 ? 'mine' : 'theirs';
-        el.setAttribute('aria-label', v ? `Eval ${OB.eval.label(v)} for ${(OB.eval.pawnsFor(v, 'w') >= 0) ? 'White' : 'Black'}` : 'No eval');
+      if (!OB.ui.settings().evalBar) return;
+      OB.eval.get(fen, () => my === evalSeq).then(v => {
+        if (my !== evalSeq) return;
+        lastEval = v;
+        paintEval(v);
       });
+    }
+    // the side at the bottom of the board fills the bar from the bottom
+    function paintEval(v) {
+      const el = $('#evalbar');
+      if (!el) return;
+      const side = board.orientation;
+      el.className = 'evalbar ' + side;
+      const share = OB.eval.whiteShare(v);
+      el.querySelector('i').style.height = (side === 'w' ? share : 100 - share) + '%';
+      const mine = OB.eval.pawnsFor(v, side);
+      const span = el.querySelector('span');
+      span.textContent = OB.eval.label(v);
+      span.className = mine == null || mine >= 0 ? 'mine' : 'theirs';
+      el.setAttribute('aria-label', v ? `Eval ${OB.eval.label(v)} for ${(OB.eval.pawnsFor(v, 'w') >= 0) ? 'White' : 'Black'}` : 'No eval');
+    }
+    function flipBoard() {
+      board.flip();
+      paintEval(lastEval);
+      if (game) renderMaterial(game);
     }
     // the coach's face follows what just happened
     let mood = 'calm', inARow = 0;
@@ -152,6 +173,7 @@
     function renderProgress() {
       const mt = $('#modes');
       if (mt) { mt.innerHTML = OB.ui.modeTiles(course, mode); OB.ui.bindLocked(mt); }
+      if (OB.renderChips) OB.renderChips(); // streak + goal ring stay current while you train
       const s = OB.store.courseStats(course);
       const pct = s.total ? Math.round(s.learned / s.total * 100) : 0;
       $('#progress').innerHTML = `
@@ -248,6 +270,7 @@
     function arenaStart() {
       A.gen++;
       clearTimeout(timer);
+      renderProgress();
       board.movable = null;
       game = new Game(course.root.fen);
       board.setGame(game);
@@ -327,7 +350,8 @@
         unsay();
         say(`Book move. ${esc(OB.pgn.moveLabel(child))}`, child.comment, 'good');
         inARow++; setMood(inARow >= 6 ? 'fire' : inARow >= 3 ? 'smug' : 'happy');
-        timer = setTimeout(() => arenaStep(A.gen), 250);
+        const g = A.gen;
+        timer = setTimeout(() => arenaStep(g), 250);
         return true;
       }
       OB.sfx.wrong();
@@ -631,10 +655,11 @@
       const before = game.fen();
       const gw = new Game(before), gb = new Game(before);
       if (!gw.move(m.san) || !gb.move(node.san)) return;
-      const label = esc(m.san);
+      const last = feed[feed.length - 1];
+      if (!last) return;
       Promise.all([OB.eval.get(gw.fen()), OB.eval.get(gb.fen())]).then(([vw, vb]) => {
-        const last = feed[feed.length - 1];
-        if (!last || !last.label.startsWith(label) || game.fen() !== before) return;
+        if (!feed.includes(last) || last.explained || game.fen() !== before) return;
+        last.explained = true;
         const pw = OB.eval.pawnsFor(vw, course.color), pb = OB.eval.pawnsFor(vb, course.color);
         if (pw == null || pb == null) return;
         const loss = pb - pw;
@@ -661,6 +686,7 @@
       if (mode === 'drill' && S.streak) { S.streak = 0; renderHud(); }
       // first press shows which piece moves; the button turns into Solve, which plays the move
       if ($('#hint').dataset.solve) {
+        if (mode === 'time') { S.endsAt -= 5000; S.score = Math.max(0, S.score - 1); renderHud(); } // Solve costs what it gives
         const mv = game.moves().find(x => x.san === node.san);
         if (mv) { board.dragged = false; userMove(mv); }
         return;
@@ -746,7 +772,7 @@
 
       // learn / practice: update spaced repetition
       const key = lineKey(line);
-      const grade = mode === 'learn' ? (mistakes ? OB.srs.HARD : OB.srs.GOOD) : OB.srs.gradeFrom({ mistakes, hints });
+      const grade = mode === 'learn' ? (mistakes || hints ? OB.srs.HARD : OB.srs.GOOD) : OB.srs.gradeFrom({ mistakes, hints });
       const card = OB.srs.review(OB.store.card(course.id, key), grade);
       OB.store.setCard(course.id, key, card);
       renderProgress();
@@ -774,12 +800,13 @@
 
     $('#hint').onclick = hint;
     $('#restart').onclick = () => start(false);
-    $('#flip').onclick = () => board.flip();
+    $('#flip').onclick = flipBoard;
     const keys = e => {
+      if (document.querySelector('dialog[open]')) return;
       if (e.target.closest && e.target.closest('input, textarea')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'h' || e.key === 'H') hint();
-      else if (e.key === 'f' || e.key === 'F') board.flip();
+      else if (e.key === 'f' || e.key === 'F') flipBoard();
       else if (e.key === 'r' || e.key === 'R') start(false);
       else if (e.key === 'Enter') {
         const b = $('#result:not([hidden]) .btn.primary');

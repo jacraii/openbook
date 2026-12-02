@@ -126,7 +126,7 @@
   function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function toggleStreak(anchor) {
     const old = document.querySelector('.streak-pop');
-    if (old) { old.remove(); return; }
+    if (old) { if (old._close) old._close(); else old.remove(); anchor.setAttribute('aria-expanded', 'false'); return; }
     const streak = OB.store.streak();
     const days = OB.store.data.days || {};
     const now = new Date();
@@ -148,9 +148,13 @@
       <div class="week">${week}</div>`;
     anchor.parentElement.style.position = 'relative';
     anchor.parentElement.appendChild(pop);
-    const close = e => { if (!pop.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('click', close); } };
-    setTimeout(() => document.addEventListener('click', close), 0);
-    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { pop.remove(); document.removeEventListener('keydown', esc); } });
+    anchor.setAttribute('aria-expanded', 'true');
+    const close = () => { pop.remove(); anchor.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); };
+    const onDoc = e => { if (!pop.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    pop._close = close;
+    setTimeout(() => document.addEventListener('click', onDoc), 0);
+    document.addEventListener('keydown', onKey);
   }
 
   OB.ui = { ICON, UI_ICON, MODES, unlock, modeTiles, bindLocked, applySettings, openSettings, toggleStreak, settings: S };

@@ -22,11 +22,12 @@
     try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* storage full: fine */ }
   }
 
-  function get(fen) {
+  function get(fen, wanted) {
     const k = keyOf(fen);
     if (k in saved) return Promise.resolve(saved[k]);
     if (pending.has(k)) return pending.get(k);
     const job = queue.then(async () => {
+      if (wanted && !wanted()) return null; // the board already moved on
       if (Date.now() < pausedUntil) return null;
       try {
         const res = await fetch(`${API}?fen=${encodeURIComponent(fen)}&multiPv=1`);
@@ -43,7 +44,7 @@
       }
     });
     queue = job.catch(() => {});
-    pending.set(k, job);
+    if (!wanted) pending.set(k, job);
     job.finally(() => pending.delete(k));
     return job;
   }

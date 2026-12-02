@@ -306,7 +306,7 @@
     const check = () => {
       const color = f.color.value;
       const { root, errors, games } = OB.pgn.parse(f.pgn.value);
-      const lines = OB.pgn.lines(root);
+      const lines = OB.pgn.lines(root, color);
       const endsOpp = lines.filter(l => { const t = l[l.length - 1].fen.split(' ')[1]; return (t === 'w' ? 'b' : 'w') !== color; }).length;
       const msgs = [];
       if (lines.length) msgs.push(`<span class="ok">${lines.length} line${lines.length > 1 ? 's' : ''} ready${games > 1 ? ` from ${games} games` : ''}.</span>`);
@@ -442,6 +442,7 @@
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + (parts[0] || '')));
   }
   OB.route = route;
+  OB.renderChips = () => { renderChips(); const sc = document.getElementById('streak-chip'); if (sc) sc.onclick = () => OB.ui.toggleStreak(sc); };
 
   // ---------- theme: Night (dark, default) or Day (cream board colors) ----------
   const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>';
