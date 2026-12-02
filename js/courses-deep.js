@@ -89,6 +89,66 @@
 1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 (4. Qxd4? {Your queen gets kicked by ...Nc6 right away. Take with the knight.}) *`,
   });
 
+  Object.assign(DEEP, {
+    vienna: `
+1. e4 e5 2. Nc3 Nc6 3. Bc4 Bc5 4. d3 d6 5. f4 Nf6 6. Nf3 {Classic Vienna: open the f-file once you've castled.} *
+1. e4 e5 2. Nc3 Nc6 3. Bc4 Nf6 4. d3 Na5 {Black hunts the bishop.} 5. Nge2 Nxc4 6. dxc4 {You get the open d-file and a solid center.} *
+1. e4 e5 2. Nc3 d6 3. Nf3 Nf6 4. d4 Nbd7 5. Bc4 Be7 6. O-O *
+1. e4 e5 2. Nc3 Bb4 3. Nf3 d6 4. d4 exd4 5. Nxd4 Nf6 6. Bd3 *
+1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 (4. exd5? {Black plays ...e4 and gets an easy game. Take on e5 instead.}) *`,
+
+    english: `
+1. c4 e5 2. Nc3 Nf6 3. g3 Bb4 4. Bg2 O-O 5. e4 {Grab space and take the d5 square away.} *
+1. c4 e5 2. Nc3 Nf6 3. g3 c6 4. Nf3 e4 5. Nd4 d5 6. cxd5 cxd5 7. d3 {Hit the e4 pawn right away.} *
+1. c4 Nf6 2. Nc3 e5 3. g3 d5 4. cxd5 Nxd5 5. Bg2 *
+1. c4 Nf6 2. Nc3 e6 3. Nf3 d5 4. d4 *
+1. c4 c6 2. Nf3 d5 3. e3 Nf6 4. Nc3 *
+1. c4 f5 2. Nc3 Nf6 3. g3 g6 4. Bg2 Bg7 5. Nf3 *
+1. c4 d5 2. cxd5 Qxd5 3. Nc3 Qd8 4. d4 {You get the center with gain of time.} *`,
+
+    'kings-gambit': `
+1. e4 e5 2. f4 exf4 3. Nf3 h6 4. d4 g5 5. h4 *
+1. e4 e5 2. f4 exf4 3. Nf3 Be7 4. Bc4 Nf6 5. e5 Ng4 6. O-O *
+1. e4 e5 2. f4 exf4 3. Nf3 Nc6 4. d4 d5 5. exd5 Qxd5 6. Nc3 {Develop with tempo on the queen.} *
+1. e4 e5 2. f4 exf4 3. Nf3 g5 4. h4 g4 5. Ne5 d6 6. Nxg4 Nf6 7. Nxf6+ Qxf6 8. Nc3 *
+1. e4 e5 2. f4 exf4 3. Nf3 (3. d4? {...Qh4+ and your king has to walk to e2. Nf3 first, to stop the check.}) *`,
+
+    'queens-gambit': `
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 {The Semi-Slav.} 5. e3 Nbd7 6. Bd3 dxc4 7. Bxc4 b5 8. Bd3 *
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 a6 {The Chebanenko.} 5. e3 b5 6. b3 *
+1. d4 d5 2. c4 e6 3. Nc3 c5 {The Tarrasch.} 4. cxd5 exd5 5. Nf3 Nc6 6. g3 {Aim the bishop at the isolated d5 pawn.} *
+1. d4 d5 2. c4 e6 3. Nc3 Be7 4. Nf3 Nf6 5. Bf4 *
+1. d4 d5 2. c4 Nf6 3. cxd5 Nxd5 4. e4 Nf6 5. Nc3 {Free center for you.} *
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Nbd7 5. cxd5 exd5 6. e3 (6. Nxd5?? {The Elephant Trap: ...Nxd5! and if Bxd8, ...Bb4+ wins your queen back with a piece extra.}) *`,
+
+    slav: `
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 dxc4 5. e4 b5 6. e5 Nd5 7. a4 e6 *
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Qc2 dxc4 5. Qxc4 Bf5 {Bishop out with tempo-free development.} *
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. g3 Bf5 5. Bg2 e6 6. O-O Nbd7 *
+1. d4 d5 2. c4 c6 3. e3 Bf5 4. Nc3 e6 5. Nf3 Nd7 *
+1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 dxc4 5. a4 Bf5 (5... b5? {Holding the pawn fails: axb5 cxb5 and Nxb5. Develop the bishop instead.}) *`,
+
+    najdorf: `
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nf3 Be7 8. Bc4 O-O 9. O-O Be6 {Trade off White's best bishop.} *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 Ng4 {Hit the bishop right away.} 7. Bg5 h6 8. Bh4 g5 9. Bg3 Bg7 *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. g3 e5 7. Nde2 Be7 8. Bg2 O-O 9. O-O b5 *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. f4 e5 7. Nf3 Nbd7 8. a4 Be7 9. Bd3 O-O *
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 (7... Nxe4?? {e4 is guarded by the c3 knight: you just lose a piece.}) *`,
+
+    nimzo: `
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Bg5 h6 5. Bh4 c5 6. d5 d6 *
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Nf3 c5 5. g3 cxd4 6. Nxd4 O-O 7. Bg2 d5 *
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Ne2 d5 6. a3 Be7 7. cxd5 exd5 *
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2 d5 5. cxd5 exd5 6. Bg5 h6 7. Bh4 c5 *
+1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. a3 Bb7 5. Nc3 d5 6. cxd5 Nxd5 *`,
+
+    petroff: `
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. d4 d5 6. Bd3 Nc6 7. O-O Be7 8. Re1 Bg4 9. c3 f5 {Prop up the e4 knight.} *
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. Qe2 {White pins the knight.} Qe7 6. d3 Nf6 7. Bg5 Qxe2+ 8. Bxe2 Be7 {Equal endgame.} *
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. c4 Nc6 6. Nc3 Nxc3 7. dxc3 Be7 *
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 (3... Nxe4? {Qe2! pins the knight. After ...Qe7 Qxe4 d6 d4 you're just a pawn down. Kick the e5 knight first.}) *`,
+  });
+
   for (const c of OB.starterCourses) {
     if (DEEP[c.id]) c.pgn = c.pgn + '\n\n' + DEEP[c.id].trim();
   }
