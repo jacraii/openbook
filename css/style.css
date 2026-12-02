@@ -579,3 +579,6 @@ input:focus, textarea:focus { outline: none; border-color: var(--brill); box-sha
   .hero-board { order: -1; max-width: 260px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the opponent talks too: an NPC Wojak on their bubbles */
+.note.opp { padding-left: 50px; background: var(--s2) url("../assets/memes/npc.png") 10px 50% / 30px auto no-repeat; }
+.feed .note.opp.old { background-size: 26px auto; }

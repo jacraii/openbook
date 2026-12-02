@@ -12,6 +12,11 @@
     rage: 'rage',         // streak broken
     shades: 'shades',     // brilliant move
     chad: 'chad',         // perfect line, checkmate
+    npc: 'npc',           // your opponent
+    brainlet: 'brainlet', // puzzles round gone wrong
+    bigbrain: 'bigbrain', // puzzles round aced
+    doomer: 'doomer',     // time's up
+    pointing: 'pointing', // new best score
   };
   OB.face = function (mood = 'calm') {
     const file = FILES[mood] || FILES.calm;

@@ -82,7 +82,7 @@
     new MutationObserver(() => {
       const b = resultEl.querySelector('.big');
       if (!b || resultEl.querySelector('.r-face')) return;
-      const m = /best|clean|locked/i.test(b.textContent) && b.classList.contains('ok') ? 'chad' : b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
+      const m = b.dataset.face ? b.dataset.face : /best|clean|locked/i.test(b.textContent) && b.classList.contains('ok') ? 'chad' : b.classList.contains('ok') ? 'smug' : b.classList.contains('bad') ? 'cry' : b.classList.contains('mid') ? 'sweat' : 'calm';
       b.insertAdjacentHTML('beforebegin', `<div class="r-face">${OB.face(m)}</div>`);
       setMood(m);
     }).observe(resultEl, { childList: true });
@@ -246,7 +246,7 @@
       line.push({ san: m.san, fen: game.fen(), parent: { fen: node.fen } }); idx = line.length; renderArenaMoves();
       if (!child) return arenaEnd('gap', pick);
       A.node = child;
-      say(`They play ${esc(OB.pgn.moveLabel(child))}`, `${Math.round(pick.share * 100)}% of players pick this here.`);
+      say(`They play ${esc(OB.pgn.moveLabel(child))}`, `${Math.round(pick.share * 100)}% of players pick this here.`, 'opp');
       timer = setTimeout(() => arenaStep(g), 350);
     }
 
@@ -383,7 +383,7 @@
       if (isBest && S.score > 0) { stamp('!!', 'brilliant'); OB.sfx.done(); } else OB.sfx.move();
       const r = $('#result');
       r.hidden = false;
-      r.innerHTML = `<div class="big ${isBest && S.score ? 'ok' : 'mid'}">${isBest && S.score ? 'New best!' : "Time's up"}</div>
+      r.innerHTML = `<div class="big ${isBest && S.score ? 'ok' : 'mid'}" data-face="${isBest && S.score ? 'pointing' : 'doomer'}">${isBest && S.score ? 'New best!' : "Time's up"}</div>
         <p>You scored <b>${S.score}</b> point${S.score === 1 ? '' : 's'}. Best: <b>${OB.store.best(course.id, 'time')}</b>.</p>
         <div class="row-btns"><button class="btn primary" id="again">Play again <kbd>Enter</kbd></button></div>`;
       r.querySelector('#again').onclick = () => { r.hidden = true; start(false); };
@@ -468,7 +468,7 @@
           (m.captured ? OB.sfx.capture : OB.sfx.move)();
           board.setGame(game, { lastMove: m, animate: m });
           board.setArrows([]);
-          if (mode !== 'time') say(`They play ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '');
+          if (mode !== 'time') say(`They play ${esc(OB.pgn.moveLabel(node))}`, mode === 'learn' || mode === 'practice' ? node.comment : '', 'opp');
           renderMoves();
           step();
         }, delay);
@@ -627,7 +627,7 @@
         if (last) OB.store.setBest(course.id, 'puzzles', S.solved);
         renderHud();
         r.innerHTML = last
-          ? `<div class="big ${S.solved >= 8 ? 'ok' : 'mid'}">${S.solved}/${PUZZLES_PER_ROUND} solved</div><p>${S.solved === PUZZLES_PER_ROUND ? 'Flawless.' : S.solved >= 8 ? 'Strong round.' : 'The lines you missed are worth a Practice session.'} Best: <b>${OB.store.best(course.id, 'puzzles')}</b>.</p>
+          ? `<div class="big ${S.solved >= 8 ? 'ok' : 'mid'}" data-face="${S.solved >= 8 ? 'bigbrain' : S.solved <= 4 ? 'brainlet' : 'sweat'}">${S.solved}/${PUZZLES_PER_ROUND} solved</div><p>${S.solved === PUZZLES_PER_ROUND ? 'Flawless.' : S.solved >= 8 ? 'Strong round.' : 'The lines you missed are worth a Practice session.'} Best: <b>${OB.store.best(course.id, 'puzzles')}</b>.</p>
              <div class="row-btns"><button class="btn primary" id="again">New round <kbd>Enter</kbd></button></div>`
           : `<div class="big ${clean ? 'ok' : 'bad'}">${clean ? 'Solved' : 'Missed'}</div><p>${clean ? 'Clean finish.' : 'You got there in the end. It counts as a miss.'}</p>
              <div class="row-btns"><button class="btn primary" id="next">Next puzzle <kbd>Enter</kbd></button></div>`;

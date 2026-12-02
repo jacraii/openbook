@@ -15,6 +15,11 @@ We cut out their backgrounds and resized them; otherwise they're unchanged.
 | rage.png | streak broken | i.kym-cdn.com/photos/images/original/002/159/792/40c.png |
 | shades.png | brilliant move | i.kym-cdn.com/photos/images/original/002/670/560/96b.png |
 | chad.png | perfect line, checkmate | i.kym-cdn.com/entries/icons/original/000/031/015/cover5.jpg |
+| npc.png | your opponent (cropped from the group image) | i.kym-cdn.com/entries/icons/original/000/027/166/Dmx4MA0UYAER5Ea.jpg |
+| brainlet.png | puzzles round gone wrong | i.kym-cdn.com/photos/images/original/002/013/478/75f.png |
+| bigbrain.png | puzzles round aced | i.kym-cdn.com/photos/images/original/002/591/655/74a.png |
+| doomer.png | time's up | i.kym-cdn.com/photos/images/original/002/732/892/2e7.png |
+| pointing.png | new best score | i.kym-cdn.com/photos/images/original/002/168/357/de2.png |
 
 All found via [Know Your Meme](https://knowyourmeme.com/memes/wojak).
 If you made one of these drawings and want it credited differently or removed, open an issue and we'll fix it right away.
