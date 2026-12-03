@@ -2,7 +2,7 @@
 // Checks that every course parses with no illegal moves, that PGN round-trips,
 // and that every line ends on the course side's own move.
 globalThis.window = globalThis;
-for (const f of ['chess', 'pgn', 'courses', 'courses-more', 'traps', 'courses-extra', 'courses-pack2', 'courses-pack3', 'courses-pack4', 'courses-pack5', 'courses-deep', 'courses-deep2']) require('../js/' + f + '.js');
+for (const f of ['chess', 'pgn', 'courses', 'courses-more', 'traps', 'courses-extra', 'courses-pack2', 'courses-pack3', 'courses-pack4', 'courses-pack5', 'courses-deep', 'courses-deep2', 'courses-deep3']) require('../js/' + f + '.js');
 const { parse, write, lines, lineKey } = globalThis.OB.pgn;
 
 let failed = 0, totalLines = 0, essentials = 0;

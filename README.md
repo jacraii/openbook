@@ -67,6 +67,8 @@ node tests/pgn.test.js
 | `js/courses-pack2.js` | Counter courses and 14 more openings |
 | `js/courses-pack3.js`, `courses-pack4.js`, `courses-pack5.js` | More openings and traps (pack 5: Budapest, Benko, Sveshnikov, Modern, Queen's Indian, Grand Prix, Bird, Stonewall) |
 | `js/courses-deep.js`, `courses-deep2.js` | Extra Essentials lines and known mistakes for existing courses |
+| `js/courses-deep3.js` | Deep lines generated from data by `tools/deepen.mjs`: masters replies (Lichess masters DB), engine answers (Lichess cloud eval) |
+| `tools/check-lines.mjs` | Fails if new content would wipe progress on an existing line (compares to `tools/lines-snapshot.json`) |
 | `css/style.css`, `css/theme-board.css` | Neon style (base) and Board style |
 | `js/store.js` | Saving to localStorage, backup, sound effects |
 | `js/app.js` | Pages and routing |
